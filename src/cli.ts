@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import { runInsights } from './insights.ts';
 import { isValidRepeat, loadStore, nextJournalId, saveStore, sortJournalNewest } from './journal.ts';
 import { hasTag, normalizeTag, runTagCommand, searchGoals } from './org.ts';
+import { runBackup, runDoctor, runImport } from './safety.ts';
 import { AREAS, REPEATS, STATUSES, type Area, type ChecklistItem, type Goal, type Status, type StoreData } from './types.ts';
 
 const FILE = process.env.GOALS_FILE ?? path.join('data', 'goals.json');
@@ -99,8 +100,11 @@ const USAGE = `Usage:
   cli task done <goalId> <taskId>
   cli done <goalId>
   cli export --format md|csv [--out FILE]
+  cli backup
+  cli import <file.json|file.csv>
+  cli doctor
   cli today [--all] | review weekly|monthly [--write] | stats [--all]   [--today YYYY-MM-DD]
-Env: GOALS_FILE (default data/goals.json), REVIEWS_FILE (default data/reviews.md), TODAY`;
+Env: GOALS_FILE (default data/goals.json), REVIEWS_FILE (default data/reviews.md), BACKUPS_DIR (default backups), TODAY`;
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!cmd || cmd === 'help' || cmd === '--help') {
@@ -442,6 +446,12 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
     fs.writeFileSync(v.out, out);
     console.error(`Wrote ${v.out}`);
   } else process.stdout.write(out);
+} else if (cmd === 'backup') {
+  runBackup(FILE);
+} else if (cmd === 'import') {
+  runImport(FILE, pos[0], TODAY);
+} else if (cmd === 'doctor') {
+  runDoctor(FILE);
 } else {
   fail(`unknown command "${cmd}"\n${USAGE}`);
 }
