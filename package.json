@@ -1,24 +1,22 @@
 {
-    "name":  "goal-tracker-2027",
-    "version":  "1.0.0",
-    "description":  "",
-    "main":  null,
-    "scripts":  {
-                    "cli":  "tsx src/cli.ts",
-                    "dashboard":  "tsx src/dashboard.ts"
-                },
-    "keywords":  [
-
-                 ],
-    "author":  "",
-    "license":  "ISC",
-    "devDependencies":  {
-                            "tsx":  "^4.23.16",
-                            "typescript":  "^7.1.2"
-                        },
-    "type":  "module",
-    "engines":  {
-                    "node":  "\u003e=22"
-                }
+    "name": "goal-tracker-2027",
+    "version": "1.0.0",
+    "description": "",
+    "main": null,
+    "scripts": {
+        "cli": "tsx src/cli.ts",
+        "dashboard": "tsx src/dashboard.ts"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "devDependencies": {
+        "@types/node": "^26.6.12",
+        "tsx": "^4.23.16",
+        "typescript": "^7.1.2"
+    },
+    "type": "module",
+    "engines": {
+        "node": ">=22"
+    }
 }
-
