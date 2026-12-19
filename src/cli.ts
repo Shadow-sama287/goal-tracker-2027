@@ -3,8 +3,9 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { runInsights } from './insights.ts';
+import { isValidRepeat, loadStore, nextJournalId, saveStore, sortJournalNewest } from './journal.ts';
 import { hasTag, normalizeTag, runTagCommand, searchGoals } from './org.ts';
-import { AREAS, STATUSES, type Area, type ChecklistItem, type Goal, type Status } from './types.ts';
+import { AREAS, REPEATS, STATUSES, type Area, type ChecklistItem, type Goal, type Status, type StoreData } from './types.ts';
 
 const FILE = process.env.GOALS_FILE ?? path.join('data', 'goals.json');
 
@@ -13,20 +14,21 @@ function fail(msg: string): never {
   process.exit(1);
 }
 
-function load(): Goal[] {
-  if (!fs.existsSync(FILE)) {
-    fs.mkdirSync(path.dirname(path.resolve(FILE)), { recursive: true });
-    fs.writeFileSync(FILE, '[]\n');
-  }
+let cachedStore: StoreData | null = null;
+function loadData(): StoreData {
   try {
-    return JSON.parse(fs.readFileSync(FILE, 'utf8')) as Goal[];
-  } catch {
-    fail(`could not parse ${FILE}`);
+    cachedStore = loadStore(FILE);
+    return cachedStore;
+  } catch (e) {
+    fail((e as Error).message);
   }
 }
+function load(): Goal[] {
+  return loadData().goals;
+}
 function save(goals: Goal[]) {
-  fs.mkdirSync(path.dirname(path.resolve(FILE)), { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify(goals, null, 2) + '\n');
+  const journal = cachedStore ? cachedStore.journal : [];
+  saveStore(FILE, { goals, journal });
 }
 const current = (g: Goal) => g.logs.reduce((s, l) => s + l.value, 0);
 const pct = (g: Goal) => (g.target > 0 ? Math.round((current(g) / g.target) * 100) : 0);
@@ -74,16 +76,19 @@ function num(s: string | undefined, name: string): number {
 }
 
 const USAGE = `Usage:
-  cli add --title T --area ${AREAS.join('|')} --target N --unit U --deadline YYYY-MM-DD [--kind numeric] [--notes N]
-  cli add --title T --area ${AREAS.join('|')} --kind checklist [--items "a;b;c"] --deadline YYYY-MM-DD [--notes N]
+  cli add --title T --area ${AREAS.join('|')} --target N --unit U --deadline YYYY-MM-DD [--kind numeric] [--repeat ${REPEATS.join('|')}] [--notes N]
+  cli add --title T --area ${AREAS.join('|')} --kind checklist [--items "a;b;c"] --deadline YYYY-MM-DD [--repeat ${REPEATS.join('|')}] [--notes N]
   cli list [--area A] [--status S] [--tag TAG] [--all]
   cli show <goalId>
+  cli repeat <goalId> <${REPEATS.join('|')}|none>
   cli search <text> [--all]
   cli tag add <goalId> <tag>
   cli tag remove <goalId> <tag>
   cli tag list [goalId]
   cli archive <goalId>
   cli unarchive <goalId>
+  cli journal add "<text>" [--date YYYY-MM-DD] [--today YYYY-MM-DD]
+  cli journal list [--week YYYY-Www | --this-week] [--today YYYY-MM-DD]
   cli log <goalId> <value> [--note N] [--date YYYY-MM-DD]
   cli item add <goalId> --title T
   cli check <goalId> <itemId> [--date YYYY-MM-DD] [--today YYYY-MM-DD]
@@ -115,7 +120,8 @@ try {
       kind: { type: 'string' }, items: { type: 'string' },
       note: { type: 'string' }, notes: { type: 'string' }, date: { type: 'string' }, format: { type: 'string' },
       out: { type: 'string' }, today: { type: 'string' }, quarter: { type: 'string' }, week: { type: 'string' },
-      tag: { type: 'string' }, all: { type: 'boolean' },
+      tag: { type: 'string' }, repeat: { type: 'string' },
+      'this-week': { type: 'boolean' }, all: { type: 'boolean' },
       write: { type: 'boolean' },
     },
   });
@@ -127,7 +133,8 @@ const { values: v, positionals: pos } = parsed;
 const TODAY = v.today ?? process.env.TODAY ?? new Date().toISOString().slice(0, 10);
 if (!validDate(TODAY)) fail('--today must be a valid date in YYYY-MM-DD format');
 if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
-  await runInsights(cmd, load(), TODAY, pos[0], { write: Boolean(v.write), all: Boolean(v.all) });
+  const store = loadData();
+  await runInsights(cmd, store.goals, TODAY, pos[0], { write: Boolean(v.write), all: Boolean(v.all), journal: store.journal });
 } else if (cmd === 'add') {
   if (!v.title?.trim()) fail('--title is required');
   if (!v.area || !AREAS.includes(v.area as Area)) fail(`--area must be one of: ${AREAS.join(', ')}`);
@@ -153,6 +160,10 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
       deadline: v.deadline, status: 'active', milestones: [], tasks: [], logs: [],
     };
   }
+  if (v.repeat !== undefined) {
+    if (!isValidRepeat(v.repeat)) fail(`--repeat must be one of: ${REPEATS.join(', ')}`);
+    goal.repeat = v.repeat;
+  }
   if (v.notes !== undefined && v.notes.trim()) goal.notes = v.notes.trim();
   goals.push(goal);
   save(goals);
@@ -169,8 +180,9 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
   if (!goals.length) console.log('No goals found.');
   for (const g of goals) {
     const tags = (g.tags ?? []).length ? `  #${(g.tags ?? []).join(' #')}` : '';
+    const rep = g.repeat ? `  [repeat: ${g.repeat}]` : '';
     const arch = g.archived ? '  [archived]' : '';
-    console.log(`${g.id}  ${g.title}  [${g.area}]  ${current(g)}/${g.target} ${g.unit} (${pct(g)}%)  due ${g.deadline}  ${g.status}${tags}${arch}`);
+    console.log(`${g.id}  ${g.title}  [${g.area}]  ${current(g)}/${g.target} ${g.unit} (${pct(g)}%)  due ${g.deadline}  ${g.status}${rep}${tags}${arch}`);
   }
 } else if (cmd === 'show') {
   const g = find(load(), pos[0]);
@@ -178,6 +190,7 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
   console.log(`Area:     ${g.area}`);
   console.log(`Kind:     ${kindOf(g)}`);
   console.log(`Status:   ${g.status}`);
+  if (g.repeat) console.log(`Repeat:   ${g.repeat}`);
   if (g.archived) console.log(`Archived: yes`);
   if (g.tags?.length) console.log(`Tags:     ${g.tags.join(', ')}`);
   if (g.notes) console.log(`Notes:    ${g.notes}`);
@@ -299,6 +312,54 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
     t.done = true;
     save(goals);
     console.log(`Marked task ${t.id} done on "${g.title}": ${t.title}`);
+  }
+} else if (cmd === 'repeat') {
+  const value = pos[1];
+  if (!value) fail(`repeat value required: repeat <goalId> <${REPEATS.join('|')}|none>`);
+  const goals = load();
+  const g = find(goals, pos[0]);
+  if (value === 'none') {
+    delete g.repeat;
+    save(goals);
+    console.log(`Cleared repeat on "${g.title}" (${g.id})`);
+  } else if (isValidRepeat(value)) {
+    g.repeat = value;
+    save(goals);
+    console.log(`Set repeat on "${g.title}" (${g.id}) to ${value}`);
+  } else {
+    fail(`repeat must be one of: ${REPEATS.join(', ')}, none`);
+  }
+} else if (cmd === 'journal') {
+  const sub = pos[0];
+  if (sub === 'add') {
+    const text = pos.slice(1).join(' ').trim();
+    if (!text) fail('journal text required: journal add "<text>" [--date YYYY-MM-DD]');
+    const date = v.date ?? TODAY;
+    if (!validDate(date)) fail('--date must be a valid date in YYYY-MM-DD format');
+    const store = loadData();
+    const entry = { id: nextJournalId(store.journal), date, text };
+    store.journal.push(entry);
+    saveStore(FILE, store);
+    console.log(`Added journal entry ${entry.id} (${entry.date}): ${entry.text}`);
+  } else if (sub === 'list') {
+    let weekFilter: string | undefined;
+    if (v.week !== undefined) {
+      if (!validWeek(v.week)) fail('--week must be in YYYY-Www format (ww = 01..53)');
+      weekFilter = v.week;
+    } else if (v['this-week']) {
+      weekFilter = isoWeek(TODAY);
+    }
+    const store = loadData();
+    const entries = sortJournalNewest(
+      weekFilter ? store.journal.filter((e) => isoWeek(e.date) === weekFilter) : store.journal,
+    );
+    if (!entries.length) {
+      console.log(weekFilter ? `No journal entries for ${weekFilter}.` : 'No journal entries found.');
+    } else {
+      for (const e of entries) console.log(`[${e.id}] ${e.date}: ${e.text}`);
+    }
+  } else {
+    fail('journal subcommand must be "add" or "list"');
   }
 } else if (cmd === 'tag') {
   runTagCommand(pos[0], load(), find, save, fail, pos[1], pos[2]);

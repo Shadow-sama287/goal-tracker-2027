@@ -28,6 +28,14 @@ form>*{margin:.2rem .3rem .2rem 0}#msg,#panelMsg{margin-left:.5rem}
 .arch-badge{background:#6e7781;color:#fff;font-size:.75rem;padding:.05rem .4rem;border-radius:3px;margin-left:.35rem}
 .goal.archived{opacity:.72;background:#f6f8fa}
 .goal-notes{margin:.3rem 0 .2rem;font-size:.88rem;color:#57606a}
+.rec-strip{display:flex;flex-wrap:wrap;gap:.5rem;margin:.25rem 0}
+.rec-pill{display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .6rem;border-radius:999px;font-size:.85rem;border:1px solid #d0d7de;background:#fff}
+.rec-pill.done{border-color:#2da44e;background:#dafbe1;color:#1a7f37}
+.rec-pill.due{border-color:#d1242f;background:#ffebe9;color:#a40e26}
+.journal-list{list-style:none;padding-left:0;margin:.5rem 0}
+.journal-list li{padding:.3rem 0;border-bottom:1px solid #e1e4e8;font-size:.92rem}
+.journal-list li:last-child{border-bottom:none}
+#jMsg{margin-left:.5rem}
 </style></head><body>
 <h1>Goals 2027</h1>
 <p id="meta" class="muted"></p>
@@ -38,6 +46,11 @@ form>*{margin:.2rem .3rem .2rem 0}#msg,#panelMsg{margin-left:.5rem}
   <h3>Current quarter milestones</h3>
   <ul id="quarterMilestones"></ul>
   <div id="panelMsg" class="over"></div>
+</div>
+
+<h2>Recurring goals</h2>
+<div class="panel">
+  <div id="recurringStrip" class="rec-strip"></div>
 </div>
 
 <h2>Progress</h2>
@@ -55,6 +68,16 @@ form>*{margin:.2rem .3rem .2rem 0}#msg,#panelMsg{margin-left:.5rem}
 <input id="note" placeholder="note" maxlength="500">
 <input id="date" type="date">
 <button id="logBtn">Log</button><span id="msg"></span></form>
+
+<h2>Journal</h2>
+<div class="panel">
+  <form id="jf">
+    <input id="jText" placeholder="Write a journal entry..." style="min-width:280px" required>
+    <input id="jDate" type="date">
+    <button id="jBtn" type="submit">Add entry</button><span id="jMsg"></span>
+  </form>
+  <ul id="journalList" class="journal-list"></ul>
+</div>
 <script>
 const $=id=>document.getElementById(id);
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
@@ -212,6 +235,29 @@ async function refresh(){
 
   renderGoals();
 
+  const rs=$('recurringStrip');rs.textContent='';
+  if(!d.recurring||!d.recurring.length){
+    rs.append(el('span','No recurring goals set.','muted'));
+  }else{
+    for(const r of d.recurring){
+      const pill=el('span',r.title+' ['+r.repeat+' · '+r.period+'] '+(r.done?'✓ done':'due'),'rec-pill '+(r.done?'done':'due'));
+      rs.append(pill);
+    }
+  }
+
+  const jl=$('journalList');jl.textContent='';
+  if(!d.journal||!d.journal.length){
+    jl.append(el('li','No journal entries yet.','muted'));
+  }else{
+    for(const entry of d.journal){
+      const li=el('li');
+      li.append(el('strong',entry.date+' '));
+      li.append(el('span','['+entry.id+'] ','muted'));
+      li.append(document.createTextNode(entry.text));
+      jl.append(li);
+    }
+  }
+
   const h=$('heat');h.textContent='';
   const start=new Date(Date.UTC(2027,0,1)),pad=(start.getUTCDay()+6)%7; // Monday-first
   for(let i=0;i<pad;i++){const e=el('div');e.style.visibility='hidden';h.append(e)}
@@ -234,6 +280,17 @@ $('f').onsubmit=async e=>{
   const j=await r.json();
   $('msg').textContent=r.ok?'Logged':'Error: '+j.error;
   if(r.ok){$('val').value='';$('note').value='';refresh()}
+};
+$('jf').onsubmit=async e=>{
+  e.preventDefault();
+  const text=$('jText').value.trim();
+  if(!text)return;
+  const body={text};
+  if($('jDate').value)body.date=$('jDate').value;
+  const r=await fetch('/api/journal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json();
+  $('jMsg').textContent=r.ok?'Saved':'Error: '+j.error;
+  if(r.ok){$('jText').value='';refresh()}
 };
 refresh();
 </script></body></html>

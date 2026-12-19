@@ -2,6 +2,8 @@ export type Area = 'career' | 'health' | 'learning' | 'projects' | 'custom';
 export const AREAS: Area[] = ['career', 'health', 'learning', 'projects', 'custom'];
 export type Status = 'active' | 'done' | 'dropped';
 export const STATUSES: Status[] = ['active', 'done', 'dropped'];
+export type Repeat = 'daily' | 'weekly' | 'monthly';
+export const REPEATS: Repeat[] = ['daily', 'weekly', 'monthly'];
 
 export interface Milestone { id: string; title: string; quarter: string; done: boolean }
 export interface Task { id: string; title: string; week: string; done: boolean }
@@ -23,4 +25,16 @@ export interface Goal {
   tags?: string[];
   notes?: string;
   archived?: boolean;
+  repeat?: Repeat;
+}
+
+export interface JournalEntry {
+  id: string;
+  date: string;
+  text: string;
+}
+
+export interface StoreData {
+  goals: Goal[];
+  journal: JournalEntry[];
 }

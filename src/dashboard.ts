@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
-import type { Goal } from './types.ts';
+import type { Goal, StoreData } from './types.ts';
+import { hasLogInPeriod, loadStore, nextJournalId, periodLabel, saveStore, sortJournalNewest } from './journal.ts';
 import { allUniqueTags, hasTag, matchGoal, normalizeTag } from './org.ts';
 
 const FILE = process.env.GOALS_FILE ?? path.join('data', 'goals.json');
@@ -9,13 +10,14 @@ const PORT = Number(process.env.PORT ?? 3027);
 const MAX_BODY = 16 * 1024;
 const PAGE = path.join(import.meta.dirname, '..', 'public', 'index.html');
 
-const load = (): Goal[] => {
-  if (!fs.existsSync(FILE)) return [];
-  return JSON.parse(fs.readFileSync(FILE, 'utf8')) as Goal[];
+let cachedStore: StoreData | null = null;
+const loadData = (): StoreData => {
+  cachedStore = loadStore(FILE);
+  return cachedStore;
 };
+const load = (): Goal[] => loadData().goals;
 const save = (g: Goal[]) => {
-  fs.mkdirSync(path.dirname(path.resolve(FILE)), { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify(g, null, 2) + '\n');
+  saveStore(FILE, { goals: g, journal: cachedStore ? cachedStore.journal : [] });
 };
 const validDate = (s: unknown): s is string =>
   typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
@@ -49,6 +51,8 @@ function decorateGoal(g: Goal, today: string) {
     tags: g.tags ?? [],
     notes: g.notes ?? '',
     archived: Boolean(g.archived),
+    repeat: g.repeat ?? null,
+    repeatDue: Boolean(g.repeat && g.status === 'active' && !g.archived && !hasLogInPeriod(g, g.repeat, today)),
     current,
     percent: g.target > 0 ? Math.round((current / g.target) * 100) : 0,
     overdue: !g.archived && g.status === 'active' && g.deadline < today && current < g.target,
@@ -104,8 +108,19 @@ const server = http.createServer((req, res) => {
       const heat: Record<string, number> = {};
       const thisWeek: { goalId: string; goalTitle: string; taskId: string; title: string; week: string; overdue: boolean }[] = [];
       const currentMilestones: { goalId: string; goalTitle: string; milestoneId: string; title: string; quarter: string }[] = [];
-      const rawGoals = load();
+      const store = loadData();
+      const rawGoals = store.goals;
       const allTags = allUniqueTags(rawGoals);
+      const recurring = rawGoals
+        .filter((g) => g.repeat && g.status === 'active' && !g.archived)
+        .map((g) => ({
+          id: g.id,
+          title: g.title,
+          repeat: g.repeat!,
+          period: periodLabel(g.repeat!, today),
+          done: hasLogInPeriod(g, g.repeat!, today),
+        }));
+      const journal = sortJournalNewest(store.journal);
       const tagFilter = tagParam ? normalizeTag(tagParam) : '';
       const filtered = rawGoals.filter((g) => {
         if (!includeArchived && g.archived) return false;
@@ -130,7 +145,7 @@ const server = http.createServer((req, res) => {
         return decorateGoal(g, today);
       });
       thisWeek.sort((a, b) => a.week.localeCompare(b.week));
-      return send(res, 200, { today, week, quarter, allTags, goals, heatmap: heat, thisWeek, currentMilestones });
+      return send(res, 200, { today, week, quarter, allTags, recurring, journal, goals, heatmap: heat, thisWeek, currentMilestones });
     }
     if (req.method === 'POST' && url === '/api/log') {
       readJsonBody(req, res, (b) => {
@@ -198,6 +213,22 @@ const server = http.createServer((req, res) => {
           save(goals);
         }
         send(res, 200, { ok: true, goal: decorateGoal(g, today) });
+      });
+      return;
+    }
+    if (req.method === 'POST' && url === '/api/journal') {
+      readJsonBody(req, res, (b) => {
+        if (typeof b.text !== 'string' || !b.text.trim()) return send(res, 400, { error: 'text must be a non-empty string' });
+        if (b.date !== undefined && !validDate(b.date)) return send(res, 400, { error: 'date must be YYYY-MM-DD' });
+        const store = loadData();
+        const entry = {
+          id: nextJournalId(store.journal),
+          date: b.date ?? getToday(),
+          text: b.text.trim(),
+        };
+        store.journal.push(entry);
+        saveStore(FILE, store);
+        send(res, 200, { ok: true, entry });
       });
       return;
     }

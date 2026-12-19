@@ -1,7 +1,8 @@
 ﻿import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
-import type { Goal } from './types.ts';
+import { hasLogInPeriod, periodLabel } from './journal.ts';
+import type { Goal, JournalEntry } from './types.ts';
 
 const DAY = 86400000;
 const ms = (s: string) => Date.parse(s + 'T00:00:00Z');
@@ -62,7 +63,7 @@ export async function runInsights(
   goals: Goal[],
   today: string,
   sub?: string,
-  opts?: { write?: boolean; all?: boolean },
+  opts?: { write?: boolean; all?: boolean; journal?: JournalEntry[] },
 ): Promise<boolean> {
   const visible = opts?.all ? goals : goals.filter((g) => !g.archived);
   if (cmd === 'today') {
@@ -133,6 +134,16 @@ export async function runInsights(
     n = 0;
     for (const g of active) for (const m of g.milestones) if (!m.done && m.quarter === q) { console.log(`- ${m.title} (${g.title})`); n++; }
     if (!n) console.log('- none');
+
+    console.log('\nRecurring goals due:');
+    n = 0;
+    for (const g of active) {
+      if (g.repeat && !hasLogInPeriod(g, g.repeat, today)) {
+        console.log(`- ${g.title} [${g.repeat}, ${periodLabel(g.repeat, today)}] (${g.id})`);
+        n++;
+      }
+    }
+    if (!n) console.log('- none');
     return true;
   }
   if (cmd === 'review') {
@@ -190,6 +201,15 @@ export async function runInsights(
 
     console.log('\nStreaks:');
     for (const g of active) console.log(`- ${g.title}: ${streak(g, today)}d`);
+
+    if (sub === 'weekly') {
+      const entries = (opts?.journal ?? [])
+        .filter((e) => e.date >= from && e.date <= today)
+        .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+      console.log(`\nJournal entries (${from} to ${today}):`);
+      if (!entries.length) console.log('- none');
+      for (const e of entries) console.log(`- [${e.id}] ${e.date}: ${e.text}`);
+    }
 
     const prompts = sub === 'weekly' ? WEEKLY_PROMPTS : MONTHLY_PROMPTS;
     console.log('\nPrompts:');
