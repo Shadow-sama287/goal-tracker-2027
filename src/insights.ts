@@ -62,10 +62,11 @@ export async function runInsights(
   goals: Goal[],
   today: string,
   sub?: string,
-  opts?: { write?: boolean },
+  opts?: { write?: boolean; all?: boolean },
 ): Promise<boolean> {
+  const visible = opts?.all ? goals : goals.filter((g) => !g.archived);
   if (cmd === 'today') {
-    const active = goals.filter((g) => g.status === 'active');
+    const active = visible.filter((g) => g.status === 'active');
     const wk = isoWeek(today), q = quarter(today);
     console.log(`Today: ${today}  (${wk}, ${q})`);
     if (!active.length) { console.log('No active goals.'); return true; }
@@ -220,14 +221,14 @@ export async function runInsights(
     return true;
   }
   if (cmd === 'stats') {
-    if (!goals.length) { console.log('No goals.'); return true; }
-    const areas = [...new Set(goals.map((g) => g.area))].sort();
+    if (!visible.length) { console.log('No goals.'); return true; }
+    const areas = [...new Set(visible.map((g) => g.area))].sort();
     for (const a of areas) {
-      const gs = goals.filter((g) => g.area === a);
+      const gs = visible.filter((g) => g.area === a);
       const done = gs.filter((g) => g.status === 'done').length;
       const agg = Math.round(gs.reduce((s, g) => s + Math.min(100, pct(g)), 0) / gs.length);
       console.log(`${a}: ${gs.length} goal(s), ${done} done, aggregate ${agg}%`);
-      for (const g of gs) console.log(`  ${g.title.padEnd(34)} ${bar(pct(g))} (${g.status})`);
+      for (const g of gs) console.log(`  ${g.title.padEnd(34)} ${bar(pct(g))} (${g.status}${g.archived ? ', archived' : ''})`);
     }
     return true;
   }

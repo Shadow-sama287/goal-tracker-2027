@@ -3,6 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { runInsights } from './insights.ts';
+import { hasTag, normalizeTag, runTagCommand, searchGoals } from './org.ts';
 import { AREAS, STATUSES, type Area, type ChecklistItem, type Goal, type Status } from './types.ts';
 
 const FILE = process.env.GOALS_FILE ?? path.join('data', 'goals.json');
@@ -73,10 +74,16 @@ function num(s: string | undefined, name: string): number {
 }
 
 const USAGE = `Usage:
-  cli add --title T --area ${AREAS.join('|')} --target N --unit U --deadline YYYY-MM-DD [--kind numeric]
-  cli add --title T --area ${AREAS.join('|')} --kind checklist [--items "a;b;c"] --deadline YYYY-MM-DD
-  cli list [--area A] [--status S]
+  cli add --title T --area ${AREAS.join('|')} --target N --unit U --deadline YYYY-MM-DD [--kind numeric] [--notes N]
+  cli add --title T --area ${AREAS.join('|')} --kind checklist [--items "a;b;c"] --deadline YYYY-MM-DD [--notes N]
+  cli list [--area A] [--status S] [--tag TAG] [--all]
   cli show <goalId>
+  cli search <text> [--all]
+  cli tag add <goalId> <tag>
+  cli tag remove <goalId> <tag>
+  cli tag list [goalId]
+  cli archive <goalId>
+  cli unarchive <goalId>
   cli log <goalId> <value> [--note N] [--date YYYY-MM-DD]
   cli item add <goalId> --title T
   cli check <goalId> <itemId> [--date YYYY-MM-DD] [--today YYYY-MM-DD]
@@ -87,7 +94,7 @@ const USAGE = `Usage:
   cli task done <goalId> <taskId>
   cli done <goalId>
   cli export --format md|csv [--out FILE]
-  cli today | review weekly|monthly [--write] | stats   [--today YYYY-MM-DD]
+  cli today [--all] | review weekly|monthly [--write] | stats [--all]   [--today YYYY-MM-DD]
 Env: GOALS_FILE (default data/goals.json), REVIEWS_FILE (default data/reviews.md), TODAY`;
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -106,8 +113,9 @@ try {
       title: { type: 'string' }, area: { type: 'string' }, target: { type: 'string' },
       unit: { type: 'string' }, deadline: { type: 'string' }, status: { type: 'string' },
       kind: { type: 'string' }, items: { type: 'string' },
-      note: { type: 'string' }, date: { type: 'string' }, format: { type: 'string' },
+      note: { type: 'string' }, notes: { type: 'string' }, date: { type: 'string' }, format: { type: 'string' },
       out: { type: 'string' }, today: { type: 'string' }, quarter: { type: 'string' }, week: { type: 'string' },
+      tag: { type: 'string' }, all: { type: 'boolean' },
       write: { type: 'boolean' },
     },
   });
@@ -119,7 +127,7 @@ const { values: v, positionals: pos } = parsed;
 const TODAY = v.today ?? process.env.TODAY ?? new Date().toISOString().slice(0, 10);
 if (!validDate(TODAY)) fail('--today must be a valid date in YYYY-MM-DD format');
 if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
-  await runInsights(cmd, load(), TODAY, pos[0], { write: Boolean(v.write) });
+  await runInsights(cmd, load(), TODAY, pos[0], { write: Boolean(v.write), all: Boolean(v.all) });
 } else if (cmd === 'add') {
   if (!v.title?.trim()) fail('--title is required');
   if (!v.area || !AREAS.includes(v.area as Area)) fail(`--area must be one of: ${AREAS.join(', ')}`);
@@ -145,16 +153,24 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
       deadline: v.deadline, status: 'active', milestones: [], tasks: [], logs: [],
     };
   }
+  if (v.notes !== undefined && v.notes.trim()) goal.notes = v.notes.trim();
   goals.push(goal);
   save(goals);
   console.log(`Added goal ${goal.id}: ${goal.title}`);
 } else if (cmd === 'list') {
   if (v.area && !AREAS.includes(v.area as Area)) fail(`--area must be one of: ${AREAS.join(', ')}`);
   if (v.status && !STATUSES.includes(v.status as Status)) fail(`--status must be one of: ${STATUSES.join(', ')}`);
-  const goals = load().filter((g) => (!v.area || g.area === v.area) && (!v.status || g.status === v.status));
+  const tagFilter = v.tag !== undefined ? normalizeTag(v.tag) : undefined;
+  const goals = load().filter((g) =>
+    (v.all || !g.archived) &&
+    (!v.area || g.area === v.area) &&
+    (!v.status || g.status === v.status) &&
+    (!tagFilter || hasTag(g, tagFilter)));
   if (!goals.length) console.log('No goals found.');
   for (const g of goals) {
-    console.log(`${g.id}  ${g.title}  [${g.area}]  ${current(g)}/${g.target} ${g.unit} (${pct(g)}%)  due ${g.deadline}  ${g.status}`);
+    const tags = (g.tags ?? []).length ? `  #${(g.tags ?? []).join(' #')}` : '';
+    const arch = g.archived ? '  [archived]' : '';
+    console.log(`${g.id}  ${g.title}  [${g.area}]  ${current(g)}/${g.target} ${g.unit} (${pct(g)}%)  due ${g.deadline}  ${g.status}${tags}${arch}`);
   }
 } else if (cmd === 'show') {
   const g = find(load(), pos[0]);
@@ -162,6 +178,9 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
   console.log(`Area:     ${g.area}`);
   console.log(`Kind:     ${kindOf(g)}`);
   console.log(`Status:   ${g.status}`);
+  if (g.archived) console.log(`Archived: yes`);
+  if (g.tags?.length) console.log(`Tags:     ${g.tags.join(', ')}`);
+  if (g.notes) console.log(`Notes:    ${g.notes}`);
   console.log(`Deadline: ${g.deadline}`);
   console.log(`Progress: ${current(g)}/${g.target} ${g.unit} (${pct(g)}%)`);
   if (kindOf(g) === 'checklist' || g.items?.length) {
@@ -280,6 +299,38 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
     t.done = true;
     save(goals);
     console.log(`Marked task ${t.id} done on "${g.title}": ${t.title}`);
+  }
+} else if (cmd === 'tag') {
+  runTagCommand(pos[0], load(), find, save, fail, pos[1], pos[2]);
+} else if (cmd === 'search') {
+  const query = pos.join(' ').trim();
+  if (!query) fail('search text required: search <text> [--all]');
+  const hits = searchGoals(load(), query, Boolean(v.all));
+  if (!hits.length) console.log(`No goals matching "${query}".`);
+  for (const { goal: g, matches } of hits) {
+    const tags = (g.tags ?? []).length ? `  #${(g.tags ?? []).join(' #')}` : '';
+    const arch = g.archived ? '  [archived]' : '';
+    console.log(`${g.id}  ${g.title}  [${g.area}]  ${current(g)}/${g.target} ${g.unit} (${pct(g)}%)  matched: ${matches.join(', ')}${tags}${arch}`);
+  }
+} else if (cmd === 'archive') {
+  const goals = load();
+  const g = find(goals, pos[0]);
+  if (g.archived) {
+    console.log(`Goal ${g.id} is already archived: ${g.title}`);
+  } else {
+    g.archived = true;
+    save(goals);
+    console.log(`Archived goal ${g.id}: ${g.title}`);
+  }
+} else if (cmd === 'unarchive') {
+  const goals = load();
+  const g = find(goals, pos[0]);
+  if (!g.archived) {
+    console.log(`Goal ${g.id} is not archived: ${g.title}`);
+  } else {
+    delete g.archived;
+    save(goals);
+    console.log(`Unarchived goal ${g.id}: ${g.title}`);
   }
 } else if (cmd === 'done') {
   const goals = load();

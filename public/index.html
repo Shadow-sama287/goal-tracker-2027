@@ -21,6 +21,13 @@ body{font-family:system-ui,sans-serif;max-width:900px;margin:2rem auto;padding:0
 .l1{background:#9be9a8!important}.l2{background:#40c463!important}.l3{background:#30a14e!important}.l4{background:#216e39!important}
 form>*{margin:.2rem .3rem .2rem 0}#msg,#panelMsg{margin-left:.5rem}
 .done-text{text-decoration:line-through;color:#57606a}
+.controls{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0 1rem}
+.controls input[type=search],.controls select{padding:.25rem .45rem;font-size:.9rem}
+.tags{display:inline-flex;flex-wrap:wrap;gap:.25rem;margin-left:.35rem;vertical-align:middle}
+.tag-pill{background:#ddf4ff;color:#0969da;font-size:.75rem;padding:.05rem .45rem;border-radius:999px;border:1px solid #b6e3ff}
+.arch-badge{background:#6e7781;color:#fff;font-size:.75rem;padding:.05rem .4rem;border-radius:3px;margin-left:.35rem}
+.goal.archived{opacity:.72;background:#f6f8fa}
+.goal-notes{margin:.3rem 0 .2rem;font-size:.88rem;color:#57606a}
 </style></head><body>
 <h1>Goals 2027</h1>
 <p id="meta" class="muted"></p>
@@ -33,7 +40,13 @@ form>*{margin:.2rem .3rem .2rem 0}#msg,#panelMsg{margin-left:.5rem}
   <div id="panelMsg" class="over"></div>
 </div>
 
-<h2>Progress</h2><div id="goals"></div>
+<h2>Progress</h2>
+<div class="controls">
+  <input id="searchBox" type="search" placeholder="Search title, notes, tags, logs..." aria-label="Search goals">
+  <select id="tagFilter" aria-label="Filter by tag"><option value="">All tags</option></select>
+  <label><input id="showArchived" type="checkbox"> Show archived</label>
+</div>
+<div id="goals"></div>
 <h2>Overdue</h2><ul id="overdue"></ul>
 <h2>2027 activity</h2><div id="heat"></div>
 <h2>Log progress</h2>
@@ -46,9 +59,124 @@ form>*{margin:.2rem .3rem .2rem 0}#msg,#panelMsg{margin-left:.5rem}
 const $=id=>document.getElementById(id);
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
 
+let lastData=null;
+function matchesSearch(g,q){
+  if(!q)return true;
+  const s=q.toLowerCase();
+  if((g.title||'').toLowerCase().includes(s))return true;
+  if((g.notes||'').toLowerCase().includes(s))return true;
+  if((g.tags||[]).some(t=>t.toLowerCase().includes(s)))return true;
+  if((g.logs||[]).some(l=>(l.note||'').toLowerCase().includes(s)))return true;
+  if((g.items||[]).some(it=>(it.title||'').toLowerCase().includes(s)))return true;
+  if((g.milestones||[]).some(m=>(m.title||'').toLowerCase().includes(s)))return true;
+  if((g.tasks||[]).some(t=>(t.title||'').toLowerCase().includes(s)))return true;
+  return false;
+}
+
+function renderGoals(){
+  if(!lastData)return;
+  const d=lastData;
+  const q=$('searchBox').value.trim();
+  const tag=$('tagFilter').value;
+  const showArch=$('showArchived').checked;
+  const gl=$('goals'),ov=$('overdue'),gs=$('gs'),keep=gs.value;
+  gl.textContent='';ov.textContent='';gs.textContent='';
+  let numericCount=0,shownCount=0;
+  for(const g of d.goals){
+    const kind=g.kind||'numeric';
+    if(g.overdue&&!g.archived)ov.append(el('li',g.title+' (due '+g.deadline+')','over'));
+    if(kind!=='checklist'&&g.status==='active'&&!g.archived){
+      const o=el('option',g.title);o.value=g.id;gs.append(o);
+      numericCount++;
+    }
+    if(!showArch&&g.archived)continue;
+    if(tag&&!(g.tags||[]).includes(tag))continue;
+    if(!matchesSearch(g,q))continue;
+    shownCount++;
+    const w=el('div',undefined,'goal'+(g.archived?' archived':''));
+    const header=el('div');
+    header.append(el('span',g.title+' ['+g.area+', '+kind+', '+g.status+'] '+g.current+'/'+g.target+' '+g.unit+' ('+g.percent+'%) due '+g.deadline));
+    if(g.archived)header.append(el('span','[archived]','arch-badge'));
+    const tags=g.tags||[];
+    if(tags.length){
+      const tw=el('span',undefined,'tags');
+      for(const t of tags)tw.append(el('span',t,'tag-pill'));
+      header.append(tw);
+    }
+    w.append(header);
+    if(g.notes)w.append(el('p',g.notes,'goal-notes'));
+    const b=el('div',undefined,'bar'),f=el('div',undefined,'fill');
+    f.style.width=Math.max(0,Math.min(100,g.percent))+'%';b.append(f);w.append(b);
+
+    if(kind==='checklist'){
+      const ul=el('ul',undefined,'items');
+      const items=g.items||[];
+      if(!items.length){
+        ul.append(el('li','No checklist items.','muted'));
+      }else{
+        for(const it of items){
+          const li=el('li');
+          const lbl=el('label');
+          const cb=el('input');
+          cb.type='checkbox';
+          cb.checked=Boolean(it.done);
+          cb.disabled=g.status!=='active'||Boolean(g.archived);
+          cb.onchange=async()=>{
+            cb.disabled=true;
+            $('panelMsg').textContent='';
+            const r=await fetch('/api/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({goalId:g.id,itemId:it.id,done:cb.checked})});
+            const j=await r.json();
+            if(!r.ok){
+              cb.checked=!cb.checked;
+              cb.disabled=g.status!=='active'||Boolean(g.archived);
+              $('panelMsg').textContent='Error: '+j.error;
+              return;
+            }
+            refresh();
+          };
+          const span=el('span',it.title+(it.done&&it.doneDate?' (done '+it.doneDate+')':''),it.done?'done-text':undefined);
+          lbl.append(cb,span);
+          li.append(lbl);
+          ul.append(li);
+        }
+      }
+      w.append(ul);
+    }
+
+    const ms=g.milestones||[];
+    if(ms.length){
+      const ml=el('ul',undefined,'milestones');
+      for(const m of ms){
+        ml.append(el('li','['+(m.done?'x':' ')+'] '+m.quarter+' '+m.title));
+      }
+      w.append(ml);
+    }
+
+    gl.append(w);
+  }
+  if(!shownCount)gl.append(el('p','No matching goals.','muted'));
+  if(!ov.children.length)ov.append(el('li','None'));
+  if(numericCount===0){
+    const o=el('option','No active numeric goals');o.value='';gs.append(o);
+    gs.disabled=true;$('logBtn').disabled=true;
+  }else{
+    gs.disabled=false;$('logBtn').disabled=false;
+    if(keep&&[...gs.options].some(o=>o.value===keep))gs.value=keep;
+  }
+}
+
 async function refresh(){
-  const d=await (await fetch('/api/goals')).json();
+  const d=await (await fetch('/api/goals?all=1')).json();
+  lastData=d;
   $('meta').textContent='Today: '+d.today+' | Week: '+d.week+' | Quarter: '+d.quarter;
+
+  const tf=$('tagFilter'),keepTag=tf.value;
+  tf.textContent='';
+  tf.append(el('option','All tags'));tf.firstChild.value='';
+  for(const t of d.allTags||[]){
+    const o=el('option',t);o.value=t;tf.append(o);
+  }
+  if(keepTag&&[...tf.options].some(o=>o.value===keepTag))tf.value=keepTag;
 
   const wt=$('weekTasks');wt.textContent='';
   if(!d.thisWeek||!d.thisWeek.length){
@@ -82,75 +210,7 @@ async function refresh(){
     }
   }
 
-  const gl=$('goals'),ov=$('overdue'),gs=$('gs'),keep=gs.value;
-  gl.textContent='';ov.textContent='';gs.textContent='';
-  let numericCount=0;
-  for(const g of d.goals){
-    const kind=g.kind||'numeric';
-    const w=el('div',undefined,'goal');
-    w.append(el('div',g.title+' ['+g.area+', '+kind+', '+g.status+'] '+g.current+'/'+g.target+' '+g.unit+' ('+g.percent+'%) due '+g.deadline));
-    const b=el('div',undefined,'bar'),f=el('div',undefined,'fill');
-    f.style.width=Math.max(0,Math.min(100,g.percent))+'%';b.append(f);w.append(b);
-
-    if(kind==='checklist'){
-      const ul=el('ul',undefined,'items');
-      const items=g.items||[];
-      if(!items.length){
-        ul.append(el('li','No checklist items.','muted'));
-      }else{
-        for(const it of items){
-          const li=el('li');
-          const lbl=el('label');
-          const cb=el('input');
-          cb.type='checkbox';
-          cb.checked=Boolean(it.done);
-          cb.disabled=g.status!=='active';
-          cb.onchange=async()=>{
-            cb.disabled=true;
-            $('panelMsg').textContent='';
-            const r=await fetch('/api/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({goalId:g.id,itemId:it.id,done:cb.checked})});
-            const j=await r.json();
-            if(!r.ok){
-              cb.checked=!cb.checked;
-              cb.disabled=g.status!=='active';
-              $('panelMsg').textContent='Error: '+j.error;
-              return;
-            }
-            refresh();
-          };
-          const span=el('span',it.title+(it.done&&it.doneDate?' (done '+it.doneDate+')':''),it.done?'done-text':undefined);
-          lbl.append(cb,span);
-          li.append(lbl);
-          ul.append(li);
-        }
-      }
-      w.append(ul);
-    }
-
-    const ms=g.milestones||[];
-    if(ms.length){
-      const ml=el('ul',undefined,'milestones');
-      for(const m of ms){
-        ml.append(el('li','['+(m.done?'x':' ')+'] '+m.quarter+' '+m.title));
-      }
-      w.append(ml);
-    }
-
-    gl.append(w);
-    if(g.overdue)ov.append(el('li',g.title+' (due '+g.deadline+')','over'));
-    if(kind!=='checklist'&&g.status==='active'){
-      const o=el('option',g.title);o.value=g.id;gs.append(o);
-      numericCount++;
-    }
-  }
-  if(!ov.children.length)ov.append(el('li','None'));
-  if(numericCount===0){
-    const o=el('option','No active numeric goals');o.value='';gs.append(o);
-    gs.disabled=true;$('logBtn').disabled=true;
-  }else{
-    gs.disabled=false;$('logBtn').disabled=false;
-    if(keep&&[...gs.options].some(o=>o.value===keep))gs.value=keep;
-  }
+  renderGoals();
 
   const h=$('heat');h.textContent='';
   const start=new Date(Date.UTC(2027,0,1)),pad=(start.getUTCDay()+6)%7; // Monday-first
@@ -161,6 +221,9 @@ async function refresh(){
     if(n)c.className='l'+Math.min(4,n);h.append(c);
   }
 }
+$('searchBox').oninput=renderGoals;
+$('tagFilter').onchange=renderGoals;
+$('showArchived').onchange=renderGoals;
 $('f').onsubmit=async e=>{
   e.preventDefault();
   if(!$('gs').value)return;

@@ -20,4 +20,7 @@ export interface Goal {
   tasks: Task[];
   items?: ChecklistItem[];
   logs: ProgressLog[];
+  tags?: string[];
+  notes?: string;
+  archived?: boolean;
 }

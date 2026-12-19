@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import type { Goal } from './types.ts';
+import { allUniqueTags, hasTag, matchGoal, normalizeTag } from './org.ts';
 
 const FILE = process.env.GOALS_FILE ?? path.join('data', 'goals.json');
 const PORT = Number(process.env.PORT ?? 3027);
@@ -45,9 +46,12 @@ function decorateGoal(g: Goal, today: string) {
     items: g.items ?? [],
     milestones: g.milestones ?? [],
     tasks: g.tasks ?? [],
+    tags: g.tags ?? [],
+    notes: g.notes ?? '',
+    archived: Boolean(g.archived),
     current,
     percent: g.target > 0 ? Math.round((current / g.target) * 100) : 0,
-    overdue: g.status === 'active' && g.deadline < today && current < g.target,
+    overdue: !g.archived && g.status === 'active' && g.deadline < today && current < g.target,
   };
 }
 
@@ -87,18 +91,31 @@ function readJsonBody(req: http.IncomingMessage, res: http.ServerResponse, handl
 
 const server = http.createServer((req, res) => {
   try {
-    const url = new URL(req.url ?? '/', 'http://localhost').pathname;
+    const parsedUrl = new URL(req.url ?? '/', 'http://localhost');
+    const url = parsedUrl.pathname;
     if (req.method === 'GET' && url === '/') return send(res, 200, fs.readFileSync(PAGE, 'utf8'), 'text/html');
     if (req.method === 'GET' && url === '/api/goals') {
       const today = getToday();
       const week = isoWeek(today);
       const quarter = quarterOf(today);
+      const tagParam = parsedUrl.searchParams.get('tag');
+      const qParam = (parsedUrl.searchParams.get('q') ?? '').trim();
+      const includeArchived = parsedUrl.searchParams.get('all') === '1';
       const heat: Record<string, number> = {};
       const thisWeek: { goalId: string; goalTitle: string; taskId: string; title: string; week: string; overdue: boolean }[] = [];
       const currentMilestones: { goalId: string; goalTitle: string; milestoneId: string; title: string; quarter: string }[] = [];
-      const goals = load().map((g) => {
+      const rawGoals = load();
+      const allTags = allUniqueTags(rawGoals);
+      const tagFilter = tagParam ? normalizeTag(tagParam) : '';
+      const filtered = rawGoals.filter((g) => {
+        if (!includeArchived && g.archived) return false;
+        if (tagFilter && !hasTag(g, tagFilter)) return false;
+        if (qParam && !matchGoal(g, qParam).length) return false;
+        return true;
+      });
+      const goals = filtered.map((g) => {
         for (const l of g.logs) heat[l.date] = (heat[l.date] ?? 0) + 1;
-        if (g.status === 'active') {
+        if (g.status === 'active' && !g.archived) {
           for (const t of g.tasks ?? []) {
             if (!t.done && t.week <= week) {
               thisWeek.push({ goalId: g.id, goalTitle: g.title, taskId: t.id, title: t.title, week: t.week, overdue: t.week < week });
@@ -113,7 +130,7 @@ const server = http.createServer((req, res) => {
         return decorateGoal(g, today);
       });
       thisWeek.sort((a, b) => a.week.localeCompare(b.week));
-      return send(res, 200, { today, week, quarter, goals, heatmap: heat, thisWeek, currentMilestones });
+      return send(res, 200, { today, week, quarter, allTags, goals, heatmap: heat, thisWeek, currentMilestones });
     }
     if (req.method === 'POST' && url === '/api/log') {
       readJsonBody(req, res, (b) => {
