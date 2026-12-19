@@ -1,0 +1,116 @@
+﻿import type { Goal } from './types.ts';
+
+const DAY = 86400000;
+const ms = (s: string) => Date.parse(s + 'T00:00:00Z');
+const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+const cur = (g: Goal) => g.logs.reduce((s, l) => s + l.value, 0);
+const pct = (g: Goal) => (g.target > 0 ? Math.round((cur(g) / g.target) * 100) : 0);
+const bar = (p: number) => '[' + '#'.repeat(Math.round(Math.min(100, Math.max(0, p)) / 5)).padEnd(20, '.') + '] ' + p + '%';
+function isoWeek(s: string) {
+  const d = new Date(ms(s));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const y = d.getUTCFullYear();
+  const w = Math.ceil(((d.getTime() - Date.UTC(y, 0, 1)) / DAY + 1) / 7);
+  return `${y}-W${String(w).padStart(2, '0')}`;
+}
+const quarter = (s: string) => `${s.slice(0, 4)}-Q${Math.floor((Number(s.slice(5, 7)) - 1) / 3) + 1}`;
+function streak(g: Goal, today: string) {
+  const days = new Set(g.logs.map((l) => l.date));
+  let t = ms(today);
+  if (!days.has(iso(t))) t -= DAY;
+  let n = 0;
+  while (days.has(iso(t))) { n++; t -= DAY; }
+  return n;
+}
+const daysLeft = (g: Goal, today: string) => Math.round((ms(g.deadline) - ms(today)) / DAY);
+function behind(g: Goal, today: string) {
+  // behind pace: actual pct < expected pct on a straight line from first log (or Jan 1 of deadline year) to deadline
+  const start = g.logs.length ? g.logs.map((l) => l.date).sort()[0] : g.deadline.slice(0, 4) + '-01-01';
+  const total = ms(g.deadline) - ms(start);
+  if (total <= 0) return pct(g) < 100;
+  const exp = Math.min(1, Math.max(0, (ms(today) - ms(start)) / total)) * 100;
+  return pct(g) < exp - 0.5;
+}
+function reqPace(g: Goal, today: string) {
+  const left = Math.max(cur(g) >= g.target ? 0 : g.target - cur(g), 0);
+  const d = daysLeft(g, today);
+  return d > 0 ? left / d : left;
+}
+
+export function runInsights(cmd: string, goals: Goal[], today: string, sub?: string): boolean {
+  if (cmd === 'today') {
+    const active = goals.filter((g) => g.status === 'active');
+    console.log(`Today: ${today}  (${isoWeek(today)}, ${quarter(today)})`);
+    if (!active.length) { console.log('No active goals.'); return true; }
+    const ranked = active.map((g) => {
+      const d = daysLeft(g, today);
+      const left = Math.max(g.target - cur(g), 0);
+      const score = d < 0 ? 1e9 + -d : left / Math.max(d, 1) / (g.target || 1) * 1000;
+      return { g, d, score };
+    }).sort((a, b) => b.score - a.score);
+    console.log('\nGoals by urgency:');
+    ranked.forEach(({ g, d }, i) => {
+      const left = Math.max(g.target - cur(g), 0);
+      const flag = d < 0 ? `OVERDUE by ${-d}d` : `${d}d left`;
+      const rp = reqPace(g, today);
+      console.log(`${i + 1}. ${g.title} [${g.id}] ${flag}${behind(g, today) && d >= 0 ? ', BEHIND PACE' : ''}`);
+      console.log(`   ${bar(pct(g))} ${cur(g)}/${g.target} ${g.unit}; need ${left} more (${rp.toFixed(2)} ${g.unit}/day); streak ${streak(g, today)}d`);
+    });
+    const wk = isoWeek(today), q = quarter(today);
+    console.log(`\nOpen tasks this week (${wk}):`);
+    let n = 0;
+    for (const g of active) for (const t of g.tasks) if (!t.done && t.week === wk) { console.log(`- ${t.title} (${g.title})`); n++; }
+    if (!n) console.log('- none');
+    console.log(`\nOpen milestones this quarter (${q}):`);
+    n = 0;
+    for (const g of active) for (const m of g.milestones) if (!m.done && m.quarter === q) { console.log(`- ${m.title} (${g.title})`); n++; }
+    if (!n) console.log('- none');
+    return true;
+  }
+  if (cmd === 'review') {
+    if (sub !== 'weekly' && sub !== 'monthly') { console.error('Error: review requires "weekly" or "monthly"'); process.exit(1); }
+    const span = sub === 'weekly' ? 7 : 30;
+    const from = iso(ms(today) - (span - 1) * DAY);
+    console.log(`${sub === 'weekly' ? 'Weekly' : 'Monthly'} review: ${from} to ${today}`);
+    const active = goals.filter((g) => g.status === 'active');
+    if (!active.length) { console.log('No active goals.'); return true; }
+    const inWin = (g: Goal) => g.logs.filter((l) => l.date >= from && l.date <= today);
+    console.log('\nMoved:');
+    let n = 0;
+    for (const g of goals) {
+      const ls = inWin(g);
+      if (!ls.length) continue;
+      const sum = ls.reduce((s, l) => s + l.value, 0);
+      console.log(`- ${g.title}: +${sum} ${g.unit} in ${ls.length} log(s) (now ${pct(g)}%)`);
+      n++;
+    }
+    if (!n) console.log('- nothing logged');
+    console.log('\nSlipped:');
+    n = 0;
+    for (const g of active) {
+      const why: string[] = [];
+      if (daysLeft(g, today) < 0) why.push('overdue');
+      else if (behind(g, today)) why.push('behind pace');
+      if (!inWin(g).length) why.push(`no logs in ${span} days`);
+      if (why.length) { console.log(`- ${g.title}: ${why.join(', ')}`); n++; }
+    }
+    if (!n) console.log('- nothing slipped');
+    console.log('\nStreaks:');
+    for (const g of active) console.log(`- ${g.title}: ${streak(g, today)}d`);
+    return true;
+  }
+  if (cmd === 'stats') {
+    if (!goals.length) { console.log('No goals.'); return true; }
+    const areas = [...new Set(goals.map((g) => g.area))].sort();
+    for (const a of areas) {
+      const gs = goals.filter((g) => g.area === a);
+      const done = gs.filter((g) => g.status === 'done').length;
+      const agg = Math.round(gs.reduce((s, g) => s + Math.min(100, pct(g)), 0) / gs.length);
+      console.log(`${a}: ${gs.length} goal(s), ${done} done, aggregate ${agg}%`);
+      for (const g of gs) console.log(`  ${g.title.padEnd(34)} ${bar(pct(g))} (${g.status})`);
+    }
+    return true;
+  }
+  return false;
+}

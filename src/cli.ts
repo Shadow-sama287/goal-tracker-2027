@@ -1,7 +1,8 @@
-import fs from 'node:fs';
+﻿import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
+import { runInsights } from './insights.ts';
 import { AREAS, STATUSES, type Area, type Goal, type Status } from './types.ts';
 
 const FILE = process.env.GOALS_FILE ?? path.join('data', 'goals.json');
@@ -49,7 +50,8 @@ const USAGE = `Usage:
   cli list [--area A] [--status S]
   cli log <goalId> <value> [--note N] [--date YYYY-MM-DD]
   cli done <goalId>
-  cli export --format md|csv [--out FILE]`;
+  cli export --format md|csv [--out FILE]
+  cli today | review weekly|monthly | stats   [--today YYYY-MM-DD]`;
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!cmd || cmd === 'help' || cmd === '--help') {
@@ -66,7 +68,7 @@ try {
     options: {
       title: { type: 'string' }, area: { type: 'string' }, target: { type: 'string' },
       unit: { type: 'string' }, deadline: { type: 'string' }, status: { type: 'string' },
-      note: { type: 'string' }, date: { type: 'string' }, format: { type: 'string' }, out: { type: 'string' },
+      note: { type: 'string' }, date: { type: 'string' }, format: { type: 'string' }, out: { type: 'string' }, today: { type: 'string' },
     },
   });
 } catch (e) {
@@ -74,7 +76,11 @@ try {
 }
 const { values: v, positionals: pos } = parsed;
 
-if (cmd === 'add') {
+const TODAY = v.today ?? process.env.TODAY ?? new Date().toISOString().slice(0, 10);
+if (!validDate(TODAY)) fail('--today must be a valid date in YYYY-MM-DD format');
+if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
+  runInsights(cmd, load(), TODAY, pos[0]);
+} else if (cmd === 'add') {
   if (!v.title?.trim()) fail('--title is required');
   if (!v.area || !AREAS.includes(v.area as Area)) fail(`--area must be one of: ${AREAS.join(', ')}`);
   const target = num(v.target, 'target');
@@ -141,7 +147,7 @@ if (cmd === 'add') {
       }
       if (g.logs.length) {
         lines.push('Logs:');
-        for (const l of g.logs) lines.push(`- ${l.date}: +${l.value}${l.note ? ' — ' + l.note : ''}`);
+        for (const l of g.logs) lines.push(`- ${l.date}: +${l.value}${l.note ? ' â€” ' + l.note : ''}`);
         lines.push('');
       }
     }
@@ -155,3 +161,4 @@ if (cmd === 'add') {
 } else {
   fail(`unknown command "${cmd}"\n${USAGE}`);
 }
+
