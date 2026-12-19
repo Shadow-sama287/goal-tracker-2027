@@ -4,13 +4,35 @@
 <style>
 body{font-family:system-ui,sans-serif;max-width:900px;margin:2rem auto;padding:0 1rem;color:#222}
 .bar{background:#eee;border-radius:4px;height:14px;overflow:hidden}.fill{background:#2da44e;height:100%}
-.goal{margin:.8rem 0}.over{color:#b00020}
+.goal{margin:1rem 0;padding:.75rem;border:1px solid #e1e4e8;border-radius:6px}
+.over{color:#b00020;font-weight:600}
+.muted{color:#57606a;font-size:.9rem}
+.panel{padding:.75rem 1rem;border:1px solid #e1e4e8;border-radius:6px;background:#f6f8fa;margin:1rem 0}
+.task-row{display:flex;align-items:center;gap:.5rem;margin:.35rem 0;flex-wrap:wrap}
+.task-row button{cursor:pointer}
+.badge{background:#b00020;color:#fff;font-size:.75rem;padding:.1rem .4rem;border-radius:3px}
+.items{list-style:none;padding-left:.25rem;margin:.5rem 0}
+.items li{margin:.2rem 0}
+.items label{display:flex;align-items:center;gap:.4rem;cursor:pointer}
+.milestones{list-style:none;padding-left:.25rem;margin:.4rem 0 0;font-size:.9rem;color:#444}
+.milestones li{margin:.15rem 0}
 #heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,12px);grid-auto-columns:12px;gap:2px}
 #heat div{width:12px;height:12px;background:#ebedf0;border-radius:2px}
 .l1{background:#9be9a8!important}.l2{background:#40c463!important}.l3{background:#30a14e!important}.l4{background:#216e39!important}
-form>*{margin:.2rem .3rem .2rem 0}#msg{margin-left:.5rem}
+form>*{margin:.2rem .3rem .2rem 0}#msg,#panelMsg{margin-left:.5rem}
+.done-text{text-decoration:line-through;color:#57606a}
 </style></head><body>
 <h1>Goals 2027</h1>
+<p id="meta" class="muted"></p>
+
+<h2>This week</h2>
+<div class="panel">
+  <div id="weekTasks"></div>
+  <h3>Current quarter milestones</h3>
+  <ul id="quarterMilestones"></ul>
+  <div id="panelMsg" class="over"></div>
+</div>
+
 <h2>Progress</h2><div id="goals"></div>
 <h2>Overdue</h2><ul id="overdue"></ul>
 <h2>2027 activity</h2><div id="heat"></div>
@@ -19,25 +41,118 @@ form>*{margin:.2rem .3rem .2rem 0}#msg{margin-left:.5rem}
 <input id="val" type="number" step="any" placeholder="value" required>
 <input id="note" placeholder="note" maxlength="500">
 <input id="date" type="date">
-<button>Log</button><span id="msg"></span></form>
+<button id="logBtn">Log</button><span id="msg"></span></form>
 <script>
 const $=id=>document.getElementById(id);
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
+
 async function refresh(){
   const d=await (await fetch('/api/goals')).json();
+  $('meta').textContent='Today: '+d.today+' | Week: '+d.week+' | Quarter: '+d.quarter;
+
+  const wt=$('weekTasks');wt.textContent='';
+  if(!d.thisWeek||!d.thisWeek.length){
+    wt.append(el('p','No open tasks due this week.','muted'));
+  }else{
+    for(const t of d.thisWeek){
+      const row=el('div',undefined,'task-row');
+      if(t.overdue)row.append(el('span','OVERDUE','badge'));
+      row.append(el('span',t.title+' ('+t.week+', '+t.goalTitle+')'));
+      const btn=el('button','Done');
+      btn.type='button';
+      btn.onclick=async()=>{
+        btn.disabled=true;
+        $('panelMsg').textContent='';
+        const r=await fetch('/api/task-done',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({goalId:t.goalId,taskId:t.taskId})});
+        const j=await r.json();
+        if(!r.ok){$('panelMsg').textContent='Error: '+j.error;btn.disabled=false;return}
+        refresh();
+      };
+      row.append(btn);
+      wt.append(row);
+    }
+  }
+
+  const qm=$('quarterMilestones');qm.textContent='';
+  if(!d.currentMilestones||!d.currentMilestones.length){
+    qm.append(el('li','None','muted'));
+  }else{
+    for(const m of d.currentMilestones){
+      qm.append(el('li',m.quarter+' — '+m.title+' ('+m.goalTitle+')'));
+    }
+  }
+
   const gl=$('goals'),ov=$('overdue'),gs=$('gs'),keep=gs.value;
-  gl.replaceChildren();ov.replaceChildren();gs.replaceChildren();
+  gl.textContent='';ov.textContent='';gs.textContent='';
+  let numericCount=0;
   for(const g of d.goals){
+    const kind=g.kind||'numeric';
     const w=el('div',undefined,'goal');
-    w.append(el('div',g.title+' ['+g.area+', '+g.status+'] '+g.current+'/'+g.target+' '+g.unit+' ('+g.percent+'%) due '+g.deadline));
+    w.append(el('div',g.title+' ['+g.area+', '+kind+', '+g.status+'] '+g.current+'/'+g.target+' '+g.unit+' ('+g.percent+'%) due '+g.deadline));
     const b=el('div',undefined,'bar'),f=el('div',undefined,'fill');
-    f.style.width=Math.max(0,Math.min(100,g.percent))+'%';b.append(f);w.append(b);gl.append(w);
+    f.style.width=Math.max(0,Math.min(100,g.percent))+'%';b.append(f);w.append(b);
+
+    if(kind==='checklist'){
+      const ul=el('ul',undefined,'items');
+      const items=g.items||[];
+      if(!items.length){
+        ul.append(el('li','No checklist items.','muted'));
+      }else{
+        for(const it of items){
+          const li=el('li');
+          const lbl=el('label');
+          const cb=el('input');
+          cb.type='checkbox';
+          cb.checked=Boolean(it.done);
+          cb.disabled=g.status!=='active';
+          cb.onchange=async()=>{
+            cb.disabled=true;
+            $('panelMsg').textContent='';
+            const r=await fetch('/api/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({goalId:g.id,itemId:it.id,done:cb.checked})});
+            const j=await r.json();
+            if(!r.ok){
+              cb.checked=!cb.checked;
+              cb.disabled=g.status!=='active';
+              $('panelMsg').textContent='Error: '+j.error;
+              return;
+            }
+            refresh();
+          };
+          const span=el('span',it.title+(it.done&&it.doneDate?' (done '+it.doneDate+')':''),it.done?'done-text':undefined);
+          lbl.append(cb,span);
+          li.append(lbl);
+          ul.append(li);
+        }
+      }
+      w.append(ul);
+    }
+
+    const ms=g.milestones||[];
+    if(ms.length){
+      const ml=el('ul',undefined,'milestones');
+      for(const m of ms){
+        ml.append(el('li','['+(m.done?'x':' ')+'] '+m.quarter+' '+m.title));
+      }
+      w.append(ml);
+    }
+
+    gl.append(w);
     if(g.overdue)ov.append(el('li',g.title+' (due '+g.deadline+')','over'));
-    const o=el('option',g.title);o.value=g.id;gs.append(o);
+    if(kind!=='checklist'&&g.status==='active'){
+      const o=el('option',g.title);o.value=g.id;gs.append(o);
+      numericCount++;
+    }
   }
   if(!ov.children.length)ov.append(el('li','None'));
-  if(keep)gs.value=keep;
-  const h=$('heat');h.replaceChildren();
+  if(numericCount===0){
+    const o=el('option','No active numeric goals');o.value='';gs.append(o);
+    gs.disabled=true;$('logBtn').disabled=true;
+  }else{
+    gs.disabled=false;$('logBtn').disabled=false;
+    if(keep&&[...gs.options].some(o=>o.value===keep))gs.value=keep;
+  }
+
+  const h=$('heat');h.textContent='';
   const start=new Date(Date.UTC(2027,0,1)),pad=(start.getUTCDay()+6)%7; // Monday-first
   for(let i=0;i<pad;i++){const e=el('div');e.style.visibility='hidden';h.append(e)}
   for(let t=start.getTime();t<Date.UTC(2028,0,1);t+=864e5){
@@ -48,6 +163,7 @@ async function refresh(){
 }
 $('f').onsubmit=async e=>{
   e.preventDefault();
+  if(!$('gs').value)return;
   const body={goalId:$('gs').value,value:Number($('val').value)};
   if($('note').value)body.note=$('note').value;
   if($('date').value)body.date=$('date').value;
