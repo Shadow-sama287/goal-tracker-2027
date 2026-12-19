@@ -5,7 +5,10 @@
       { "id": "m1", "title": "6 books read", "quarter": "2027-Q1", "done": true },
       { "id": "m2", "title": "12 books read", "quarter": "2027-Q2", "done": false }
     ],
-    "tasks": [{ "id": "t1", "title": "Finish current book", "week": "2027-W05", "done": false }],
+    "tasks": [
+      { "id": "t1", "title": "Finish current book", "week": "2027-W05", "done": false },
+      { "id": "t2", "title": "Read chapters 1-3 of next book", "week": "2027-W07", "done": false }
+    ],
     "logs": [
       { "date": "2027-01-20", "value": 2, "note": "Two short novels" },
       { "date": "2027-02-14", "value": 3, "note": "Non-fiction streak" }
@@ -14,7 +17,10 @@
   {
     "id": "b2c3d4e5", "title": "Run 1000 km", "area": "health", "target": 1000, "unit": "km", "deadline": "2027-12-31", "status": "active",
     "milestones": [{ "id": "m1", "title": "250 km", "quarter": "2027-Q1", "done": false }],
-    "tasks": [{ "id": "t1", "title": "Three runs this week", "week": "2027-W05", "done": true }],
+    "tasks": [
+      { "id": "t1", "title": "Three runs this week", "week": "2027-W05", "done": true },
+      { "id": "t2", "title": "Complete tempo run", "week": "2027-W06", "done": false }
+    ],
     "logs": [
       { "date": "2027-01-05", "value": 8.5, "note": "Easy loop" },
       { "date": "2027-01-12", "value": 12, "note": "Long run" }
@@ -36,6 +42,25 @@
     "logs": [
       { "date": "2027-01-31", "value": 30, "note": "Core features" },
       { "date": "2027-03-10", "value": 25, "note": "Auth-free MVP done" }
+    ]
+  },
+  {
+    "id": "e5f6a7b8", "title": "Spanish A1 basics", "area": "learning", "kind": "checklist", "target": 5, "unit": "items", "deadline": "2027-06-30", "status": "active",
+    "milestones": [{ "id": "m1", "title": "Finish core A1 topics", "quarter": "2027-Q1", "done": false }],
+    "tasks": [
+      { "id": "t1", "title": "Review greetings flashcards", "week": "2027-W06", "done": false },
+      { "id": "t2", "title": "Conjugate 10 regular -ar verbs", "week": "2027-W07", "done": false }
+    ],
+    "items": [
+      { "id": "i1", "title": "Learn greetings and introductions", "done": true, "doneDate": "2027-02-13" },
+      { "id": "i2", "title": "Numbers 1-100 and telling time", "done": true, "doneDate": "2027-02-14" },
+      { "id": "i3", "title": "Present tense regular verbs", "done": false },
+      { "id": "i4", "title": "Basic food and travel vocabulary", "done": false },
+      { "id": "i5", "title": "Hold a 5-minute intro conversation", "done": false }
+    ],
+    "logs": [
+      { "date": "2027-02-13", "value": 1, "note": "checked: Learn greetings and introductions" },
+      { "date": "2027-02-14", "value": 1, "note": "checked: Numbers 1-100 and telling time" }
     ]
   }
 ]
