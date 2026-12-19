@@ -1,10 +1,11 @@
-﻿{
+{
     "name":  "goal-tracker-2027",
     "version":  "1.0.0",
     "description":  "",
     "main":  null,
     "scripts":  {
-                    "cli":  "tsx src/cli.ts"
+                    "cli":  "tsx src/cli.ts",
+                    "dashboard":  "tsx src/dashboard.ts"
                 },
     "keywords":  [
 
@@ -20,3 +21,4 @@
                     "node":  "\u003e=22"
                 }
 }
+

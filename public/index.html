@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Goals 2027</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font-family:system-ui,sans-serif;max-width:900px;margin:2rem auto;padding:0 1rem;color:#222}
+.bar{background:#eee;border-radius:4px;height:14px;overflow:hidden}.fill{background:#2da44e;height:100%}
+.goal{margin:.8rem 0}.over{color:#b00020}
+#heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,12px);grid-auto-columns:12px;gap:2px}
+#heat div{width:12px;height:12px;background:#ebedf0;border-radius:2px}
+.l1{background:#9be9a8!important}.l2{background:#40c463!important}.l3{background:#30a14e!important}.l4{background:#216e39!important}
+form>*{margin:.2rem .3rem .2rem 0}#msg{margin-left:.5rem}
+</style></head><body>
+<h1>Goals 2027</h1>
+<h2>Progress</h2><div id="goals"></div>
+<h2>Overdue</h2><ul id="overdue"></ul>
+<h2>2027 activity</h2><div id="heat"></div>
+<h2>Log progress</h2>
+<form id="f"><select id="gs" required></select>
+<input id="val" type="number" step="any" placeholder="value" required>
+<input id="note" placeholder="note" maxlength="500">
+<input id="date" type="date">
+<button>Log</button><span id="msg"></span></form>
+<script>
+const $=id=>document.getElementById(id);
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
+async function refresh(){
+  const d=await (await fetch('/api/goals')).json();
+  const gl=$('goals'),ov=$('overdue'),gs=$('gs'),keep=gs.value;
+  gl.replaceChildren();ov.replaceChildren();gs.replaceChildren();
+  for(const g of d.goals){
+    const w=el('div',undefined,'goal');
+    w.append(el('div',g.title+' ['+g.area+', '+g.status+'] '+g.current+'/'+g.target+' '+g.unit+' ('+g.percent+'%) due '+g.deadline));
+    const b=el('div',undefined,'bar'),f=el('div',undefined,'fill');
+    f.style.width=Math.max(0,Math.min(100,g.percent))+'%';b.append(f);w.append(b);gl.append(w);
+    if(g.overdue)ov.append(el('li',g.title+' (due '+g.deadline+')','over'));
+    const o=el('option',g.title);o.value=g.id;gs.append(o);
+  }
+  if(!ov.children.length)ov.append(el('li','None'));
+  if(keep)gs.value=keep;
+  const h=$('heat');h.replaceChildren();
+  const start=new Date(Date.UTC(2027,0,1)),pad=(start.getUTCDay()+6)%7; // Monday-first
+  for(let i=0;i<pad;i++){const e=el('div');e.style.visibility='hidden';h.append(e)}
+  for(let t=start.getTime();t<Date.UTC(2028,0,1);t+=864e5){
+    const k=new Date(t).toISOString().slice(0,10),n=d.heatmap[k]||0;
+    const c=el('div');c.title=k+': '+n+' log(s)';
+    if(n)c.className='l'+Math.min(4,n);h.append(c);
+  }
+}
+$('f').onsubmit=async e=>{
+  e.preventDefault();
+  const body={goalId:$('gs').value,value:Number($('val').value)};
+  if($('note').value)body.note=$('note').value;
+  if($('date').value)body.date=$('date').value;
+  const r=await fetch('/api/log',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json();
+  $('msg').textContent=r.ok?'Logged':'Error: '+j.error;
+  if(r.ok){$('val').value='';$('note').value='';refresh()}
+};
+refresh();
+</script></body></html>
