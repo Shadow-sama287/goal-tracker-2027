@@ -1,3 +1,4 @@
 node_modules
 data/goals.json
 .env
+data/reviews.md

@@ -1,4 +1,7 @@
-﻿import type { Goal } from './types.ts';
+﻿import fs from 'node:fs';
+import path from 'node:path';
+import readline from 'node:readline/promises';
+import type { Goal } from './types.ts';
 
 const DAY = 86400000;
 const ms = (s: string) => Date.parse(s + 'T00:00:00Z');
@@ -38,10 +41,33 @@ function reqPace(g: Goal, today: string) {
   return d > 0 ? left / d : left;
 }
 
-export function runInsights(cmd: string, goals: Goal[], today: string, sub?: string): boolean {
+const WEEKLY_PROMPTS = [
+  'What moved the needle most this week?',
+  'What slipped or stalled, and why?',
+  'Which single overdue or blocked item will you unblock next week?',
+  'What is your #1 focus for next week?',
+  'Anything to drop, pause, or rescale?',
+];
+
+const MONTHLY_PROMPTS = [
+  'Which goals gained real momentum this month?',
+  'Which goals are falling behind pace, and is the target still realistic?',
+  'What pattern helped or hurt your consistency across the last 30 days?',
+  'Which milestones need attention before the quarter ends?',
+  'What one adjustment will make next month meaningfully better?',
+];
+
+export async function runInsights(
+  cmd: string,
+  goals: Goal[],
+  today: string,
+  sub?: string,
+  opts?: { write?: boolean },
+): Promise<boolean> {
   if (cmd === 'today') {
     const active = goals.filter((g) => g.status === 'active');
-    console.log(`Today: ${today}  (${isoWeek(today)}, ${quarter(today)})`);
+    const wk = isoWeek(today), q = quarter(today);
+    console.log(`Today: ${today}  (${wk}, ${q})`);
     if (!active.length) { console.log('No active goals.'); return true; }
     const ranked = active.map((g) => {
       const d = daysLeft(g, today);
@@ -49,6 +75,19 @@ export function runInsights(cmd: string, goals: Goal[], today: string, sub?: str
       const score = d < 0 ? 1e9 + -d : left / Math.max(d, 1) / (g.target || 1) * 1000;
       return { g, d, score };
     }).sort((a, b) => b.score - a.score);
+
+    const top = ranked[0].g;
+    const openTasks = top.tasks.filter((t) => !t.done).sort((a, b) => a.week.localeCompare(b.week));
+    const nextTask = openTasks.find((t) => t.week < wk) ?? openTasks.find((t) => t.week === wk) ?? openTasks[0];
+    const openMilestones = top.milestones.filter((m) => !m.done).sort((a, b) => a.quarter.localeCompare(b.quarter));
+    const nextMilestone = openMilestones.find((m) => m.quarter < q) ?? openMilestones.find((m) => m.quarter === q) ?? openMilestones[0];
+    const nextItem = top.kind === 'checklist' ? (top.items ?? []).find((it) => !it.done) : undefined;
+    let action = 'log progress';
+    if (nextTask) action = `task "${nextTask.title}" (${nextTask.week})`;
+    else if (nextMilestone) action = `milestone "${nextMilestone.title}" (${nextMilestone.quarter})`;
+    else if (nextItem) action = `check (${nextItem.id}) "${nextItem.title}"`;
+    console.log(`Do now: ${top.title} — ${action}`);
+
     console.log('\nGoals by urgency:');
     ranked.forEach(({ g, d }, i) => {
       const left = Math.max(g.target - cur(g), 0);
@@ -56,10 +95,37 @@ export function runInsights(cmd: string, goals: Goal[], today: string, sub?: str
       const rp = reqPace(g, today);
       console.log(`${i + 1}. ${g.title} [${g.id}] ${flag}${behind(g, today) && d >= 0 ? ', BEHIND PACE' : ''}`);
       console.log(`   ${bar(pct(g))} ${cur(g)}/${g.target} ${g.unit}; need ${left} more (${rp.toFixed(2)} ${g.unit}/day); streak ${streak(g, today)}d`);
+      if (g.kind === 'checklist') {
+        const unchecked = (g.items ?? []).filter((it) => !it.done).slice(0, 3);
+        if (unchecked.length) {
+          console.log('   Unchecked items:');
+          for (const it of unchecked) console.log(`     - (${it.id}) ${it.title}`);
+        } else {
+          console.log('   Unchecked items: none');
+        }
+      }
     });
-    const wk = isoWeek(today), q = quarter(today);
-    console.log(`\nOpen tasks this week (${wk}):`);
+
+    console.log(`\nOverdue tasks (before ${wk}):`);
     let n = 0;
+    for (const g of active) {
+      for (const t of g.tasks) {
+        if (!t.done && t.week < wk) { console.log(`- ${t.title} (${t.week}, ${g.title})`); n++; }
+      }
+    }
+    if (!n) console.log('- none');
+
+    console.log(`\nOverdue milestones (before ${q}):`);
+    n = 0;
+    for (const g of active) {
+      for (const m of g.milestones) {
+        if (!m.done && m.quarter < q) { console.log(`- ${m.title} (${m.quarter}, ${g.title})`); n++; }
+      }
+    }
+    if (!n) console.log('- none');
+
+    console.log(`\nOpen tasks this week (${wk}):`);
+    n = 0;
     for (const g of active) for (const t of g.tasks) if (!t.done && t.week === wk) { console.log(`- ${t.title} (${g.title})`); n++; }
     if (!n) console.log('- none');
     console.log(`\nOpen milestones this quarter (${q}):`);
@@ -70,9 +136,15 @@ export function runInsights(cmd: string, goals: Goal[], today: string, sub?: str
   }
   if (cmd === 'review') {
     if (sub !== 'weekly' && sub !== 'monthly') { console.error('Error: review requires "weekly" or "monthly"'); process.exit(1); }
+    if (opts?.write && !process.stdin.isTTY) {
+      console.error('Error: --write requires an interactive TTY');
+      process.exit(1);
+    }
     const span = sub === 'weekly' ? 7 : 30;
     const from = iso(ms(today) - (span - 1) * DAY);
-    console.log(`${sub === 'weekly' ? 'Weekly' : 'Monthly'} review: ${from} to ${today}`);
+    const label = sub === 'weekly' ? 'Weekly' : 'Monthly';
+    const wk = isoWeek(today), q = quarter(today);
+    console.log(`${label} review: ${from} to ${today}`);
     const active = goals.filter((g) => g.status === 'active');
     if (!active.length) { console.log('No active goals.'); return true; }
     const inWin = (g: Goal) => g.logs.filter((l) => l.date >= from && l.date <= today);
@@ -96,8 +168,55 @@ export function runInsights(cmd: string, goals: Goal[], today: string, sub?: str
       if (why.length) { console.log(`- ${g.title}: ${why.join(', ')}`); n++; }
     }
     if (!n) console.log('- nothing slipped');
+
+    console.log(`\nSlipped milestones (before ${q}):`);
+    n = 0;
+    for (const g of active) {
+      for (const m of g.milestones) {
+        if (!m.done && m.quarter < q) { console.log(`- ${m.title} (${m.quarter}, ${g.title})`); n++; }
+      }
+    }
+    if (!n) console.log('- none');
+
+    console.log(`\nSlipped tasks (before ${wk}):`);
+    n = 0;
+    for (const g of active) {
+      for (const t of g.tasks) {
+        if (!t.done && t.week < wk) { console.log(`- ${t.title} (${t.week}, ${g.title})`); n++; }
+      }
+    }
+    if (!n) console.log('- none');
+
     console.log('\nStreaks:');
     for (const g of active) console.log(`- ${g.title}: ${streak(g, today)}d`);
+
+    const prompts = sub === 'weekly' ? WEEKLY_PROMPTS : MONTHLY_PROMPTS;
+    console.log('\nPrompts:');
+    prompts.forEach((p, i) => console.log(`${i + 1}. ${p}`));
+
+    if (opts?.write) {
+      const reviewsFile = process.env.REVIEWS_FILE ?? path.join('data', 'reviews.md');
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+      const answers: string[] = [];
+      try {
+        console.log('');
+        for (const p of prompts) {
+          const ans = await rl.question(`${p}\n> `);
+          answers.push(ans.trim());
+        }
+      } finally {
+        rl.close();
+      }
+      const lines = [`## ${label} review — ${today} (${from} to ${today})`, ''];
+      prompts.forEach((p, i) => {
+        lines.push(`### ${p}`, answers[i] || '_No response_', '');
+      });
+      fs.mkdirSync(path.dirname(path.resolve(reviewsFile)), { recursive: true });
+      const existing = fs.existsSync(reviewsFile) ? fs.readFileSync(reviewsFile, 'utf8') : '';
+      const prefix = existing && !existing.endsWith('\n') ? '\n\n' : existing ? '\n' : '';
+      fs.appendFileSync(reviewsFile, prefix + lines.join('\n') + '\n');
+      console.log(`Saved review to ${reviewsFile}`);
+    }
     return true;
   }
   if (cmd === 'stats') {

@@ -87,7 +87,8 @@ const USAGE = `Usage:
   cli task done <goalId> <taskId>
   cli done <goalId>
   cli export --format md|csv [--out FILE]
-  cli today | review weekly|monthly | stats   [--today YYYY-MM-DD]`;
+  cli today | review weekly|monthly [--write] | stats   [--today YYYY-MM-DD]
+Env: GOALS_FILE (default data/goals.json), REVIEWS_FILE (default data/reviews.md), TODAY`;
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!cmd || cmd === 'help' || cmd === '--help') {
@@ -107,6 +108,7 @@ try {
       kind: { type: 'string' }, items: { type: 'string' },
       note: { type: 'string' }, date: { type: 'string' }, format: { type: 'string' },
       out: { type: 'string' }, today: { type: 'string' }, quarter: { type: 'string' }, week: { type: 'string' },
+      write: { type: 'boolean' },
     },
   });
 } catch (e) {
@@ -117,7 +119,7 @@ const { values: v, positionals: pos } = parsed;
 const TODAY = v.today ?? process.env.TODAY ?? new Date().toISOString().slice(0, 10);
 if (!validDate(TODAY)) fail('--today must be a valid date in YYYY-MM-DD format');
 if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
-  runInsights(cmd, load(), TODAY, pos[0]);
+  await runInsights(cmd, load(), TODAY, pos[0], { write: Boolean(v.write) });
 } else if (cmd === 'add') {
   if (!v.title?.trim()) fail('--title is required');
   if (!v.area || !AREAS.includes(v.area as Area)) fail(`--area must be one of: ${AREAS.join(', ')}`);
