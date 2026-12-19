@@ -1,0 +1,41 @@
+[
+  {
+    "id": "a1b2c3d4", "title": "Read 24 books", "area": "learning", "target": 24, "unit": "books", "deadline": "2027-12-31", "status": "active",
+    "milestones": [
+      { "id": "m1", "title": "6 books read", "quarter": "2027-Q1", "done": true },
+      { "id": "m2", "title": "12 books read", "quarter": "2027-Q2", "done": false }
+    ],
+    "tasks": [{ "id": "t1", "title": "Finish current book", "week": "2027-W05", "done": false }],
+    "logs": [
+      { "date": "2027-01-20", "value": 2, "note": "Two short novels" },
+      { "date": "2027-02-14", "value": 3, "note": "Non-fiction streak" }
+    ]
+  },
+  {
+    "id": "b2c3d4e5", "title": "Run 1000 km", "area": "health", "target": 1000, "unit": "km", "deadline": "2027-12-31", "status": "active",
+    "milestones": [{ "id": "m1", "title": "250 km", "quarter": "2027-Q1", "done": false }],
+    "tasks": [{ "id": "t1", "title": "Three runs this week", "week": "2027-W05", "done": true }],
+    "logs": [
+      { "date": "2027-01-05", "value": 8.5, "note": "Easy loop" },
+      { "date": "2027-01-12", "value": 12, "note": "Long run" }
+    ]
+  },
+  {
+    "id": "c3d4e5f6", "title": "Get promoted to Senior Engineer", "area": "career", "target": 4, "unit": "milestones", "deadline": "2027-09-30", "status": "active",
+    "milestones": [{ "id": "m1", "title": "Lead a cross-team project", "quarter": "2027-Q2", "done": false }],
+    "tasks": [{ "id": "t1", "title": "Draft promo doc outline", "week": "2027-W08", "done": false }],
+    "logs": [{ "date": "2027-02-01", "value": 1, "note": "Agreed scope with manager" }]
+  },
+  {
+    "id": "d4e5f6a7", "title": "Ship side project v1", "area": "projects", "target": 100, "unit": "percent", "deadline": "2027-06-30", "status": "active",
+    "milestones": [
+      { "id": "m1", "title": "MVP working", "quarter": "2027-Q1", "done": true },
+      { "id": "m2", "title": "Public launch", "quarter": "2027-Q2", "done": false }
+    ],
+    "tasks": [{ "id": "t1", "title": "Write landing page copy", "week": "2027-W10", "done": false }],
+    "logs": [
+      { "date": "2027-01-31", "value": 30, "note": "Core features" },
+      { "date": "2027-03-10", "value": 25, "note": "Auth-free MVP done" }
+    ]
+  }
+]
