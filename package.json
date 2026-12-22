@@ -5,7 +5,9 @@
     "main": null,
     "scripts": {
         "cli": "tsx src/cli.ts",
-        "dashboard": "tsx src/dashboard.ts"
+        "dashboard": "tsx src/dashboard.ts",
+        "test": "tsx --test tests/*.test.ts",
+        "typecheck": "tsc --noEmit"
     },
     "keywords": [],
     "author": "",

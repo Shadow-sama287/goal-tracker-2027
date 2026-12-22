@@ -2,6 +2,8 @@
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
+import { computeAnalytics } from './analytics.ts';
+import { formatForecastReport } from './formatters.ts';
 import { runInsights } from './insights.ts';
 import { isValidRepeat, loadStore, nextJournalId, saveStore, sortJournalNewest } from './journal.ts';
 import { hasTag, normalizeTag, runTagCommand, searchGoals } from './org.ts';
@@ -103,6 +105,7 @@ const USAGE = `Usage:
   cli backup
   cli import <file.json|file.csv>
   cli doctor
+  cli forecast [--all] [--today YYYY-MM-DD]
   cli today [--all] | review weekly|monthly [--write] | stats [--all]   [--today YYYY-MM-DD]
 Env: GOALS_FILE (default data/goals.json), REVIEWS_FILE (default data/reviews.md), BACKUPS_DIR (default backups), TODAY`;
 
@@ -452,6 +455,10 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
   runImport(FILE, pos[0], TODAY);
 } else if (cmd === 'doctor') {
   runDoctor(FILE);
+} else if (cmd === 'forecast') {
+  const store = loadData();
+  const snapshot = computeAnalytics(store.goals, TODAY, Boolean(v.all));
+  console.log(formatForecastReport(snapshot));
 } else {
   fail(`unknown command "${cmd}"\n${USAGE}`);
 }

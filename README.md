@@ -64,6 +64,7 @@ npm run cli -- export --format md|csv [--out file]
 npm run cli -- backup
 npm run cli -- import <file.json|file.csv>
 npm run cli -- doctor
+npm run cli -- forecast [--all] [--today 2027-02-15]
 ```
 
 Areas: `career`, `health`, `learning`, `projects`, `custom`. Goal ids are 8-char hex; any unique prefix works for goal and sub-item ids. `today`, `review`, `stats`, `log`, `check`, `uncheck`, `task add` and `journal` accept `--today YYYY-MM-DD` (or env `TODAY`) for reproducible output.
@@ -84,15 +85,26 @@ npm run dashboard
 
 Serves on `http://127.0.0.1:3027` (localhost only; change the port with `PORT`, optional `TODAY=YYYY-MM-DD`). Features:
 
-- Progress bar, tags, notes and milestones row per goal
-- Tag filter, search box and "Show archived" toggle
+- Animated SVG Momentum Gauge (0–100), Focus of the Day spotlight, 14-day velocity sparkline, and area progress bars (`GET /api/analytics`)
+- Light & Dark theme toggle with smooth transitions and `prefers-reduced-motion` support
+- Create new numeric or checklist goals directly in the UI (`POST /api/goals`)
+- Mark goals done, archive/unarchive (`POST /api/goal-status`), or delete (`POST /api/goal-delete`)
+- Progress bar, pace status badge, projected completion date, streak badge, tags, notes, and milestones row per goal (`POST /api/milestone-done`)
+- Area filter pills, tag filter, search box, sort order, and "Archived" toggle
 - Recurring-goal status strip (`done`/`due` for current period)
 - Interactive checkboxes for checklist goals (`POST /api/check`)
-- "This week" panel showing current and overdue tasks with Done buttons (`POST /api/task-done`), plus open milestones for the current quarter
+- "This week" panel showing current and overdue tasks with Done buttons (`POST /api/task-done`), inline task creation (`POST /api/task-add`), plus open milestones for the current quarter
 - Journal panel with an add form (`POST /api/journal`)
 - Overdue goals list
 - 2027 year-at-a-glance heatmap
-- Log form restricted to active numeric goals (`POST /api/log`)
+- Quick progress log form (`POST /api/log`) and inline +1 quick-log buttons
+
+## Tests
+
+```
+npm test
+npm run typecheck
+```
 
 All JSON endpoints enforce a 16KB body limit (413) and return structured JSON errors. All user-provided data is rendered with `textContent`.
 
