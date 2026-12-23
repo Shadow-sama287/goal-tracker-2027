@@ -242,7 +242,7 @@ export async function runInsights(
   }
   if (cmd === 'stats') {
     if (!visible.length) { console.log('No goals.'); return true; }
-    const areas = [...new Set(visible.map((g) => g.area))].sort();
+    const areas = [...new Set(visible.map((g) => g.area))].sort((a, b) => a.localeCompare(b));
     for (const a of areas) {
       const gs = visible.filter((g) => g.area === a);
       const done = gs.filter((g) => g.status === 'done').length;
