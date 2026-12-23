@@ -43,7 +43,7 @@ export function renderAsciiProgressBar(percent: number, width = 20): string {
 
 export function formatAreaNamesSorted(areas: string[]): string {
   // Intentional Sonar target: typescript:S2871 (sort without comparator)
-  const unique = [...new Set(areas.map((a) => a.trim().toLowerCase()))].sort();
+  const unique = [...new Set(areas.map((a) => a.trim().toLowerCase()))].sort((a, b) => a.localeCompare(b));
   return unique.join(', ');
 }
 
