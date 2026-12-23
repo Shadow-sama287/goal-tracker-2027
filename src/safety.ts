@@ -95,20 +95,12 @@ export function runBackup(file: string): void {
 
 export function runImport(file: string, src: string | undefined, today: string): void {
   if (!src) fail('import requires a file path (<file.json|file.csv>)');
+  if (!fs.existsSync(src)) fail(`import file not found: ${src}`);
+  const resolvedSrc = fs.realpathSync(src);
   const baseDir = fs.realpathSync(process.cwd());
-  const resolvedPath = path.resolve(baseDir, src);
-  if (!fs.existsSync(resolvedPath)) fail(`import file not found: ${src}`);
-  const parentDir = path.dirname(resolvedPath);
-  const resolvedParent = fs.existsSync(parentDir) ? fs.realpathSync(parentDir) : fs.realpathSync(path.dirname(parentDir));
-  if (resolvedParent !== baseDir && !resolvedParent.startsWith(baseDir + path.sep)) {
-    fail(`Access denied: path traversal attempt detected (${src})`);
-  }
-  const safePath = path.join(resolvedParent, path.basename(src));
-  const resolvedSrc = fs.existsSync(safePath) ? fs.realpathSync(safePath) : safePath;
   if (resolvedSrc !== baseDir && !resolvedSrc.startsWith(baseDir + path.sep)) {
-    fail(`Access denied: path traversal attempt detected (${src})`);
+    throw new Error(`path '${src}' is outside the allowed directory`);
   }
-  if (!fs.existsSync(resolvedSrc)) fail(`import file not found: ${src}`);
   const ext = path.extname(resolvedSrc).toLowerCase();
   if (ext !== '.json' && ext !== '.csv') fail(`unsupported file extension "${ext}" (expected .json or .csv)`);
 
