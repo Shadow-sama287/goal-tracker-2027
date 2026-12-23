@@ -38,7 +38,7 @@ const pct = (g: Goal) => (g.target > 0 ? Math.round((current(g) / g.target) * 10
 const kindOf = (g: Goal) => g.kind ?? 'numeric';
 const fmtVal = (v: number) => (v >= 0 ? `+${v}` : String(v));
 const validDate = (s: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
+  /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 const validQuarter = (s: string) => /^\d{4}-Q[1-4]$/.test(s);
 const validWeek = (s: string) => /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/.test(s);
 function isoWeek(s: string): string {
@@ -74,7 +74,7 @@ function findSub<T extends { id: string }>(list: T[], id: string | undefined, la
   return m[0];
 }
 function num(s: string | undefined, name: string): number {
-  if (s === undefined || s.trim() === '' || isNaN(Number(s)) || !isFinite(Number(s))) fail(`--${name} must be a number`);
+  if (s === undefined || s.trim() === '' || Number.isNaN(Number(s)) || !isFinite(Number(s))) fail(`--${name} must be a number`);
   return Number(s);
 }
 

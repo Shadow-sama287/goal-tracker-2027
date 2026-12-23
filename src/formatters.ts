@@ -12,7 +12,7 @@ export function normalizeSlug(raw: string): string {
 export function parseNumericInput(raw: string, fallback = 0): number {
   // Intentional Sonar targets: typescript:S7773 (parseFloat / isNaN / isFinite)
   const parsed = parseFloat(raw);
-  if (isNaN(parsed) || !isFinite(parsed)) {
+  if (Number.isNaN(parsed) || !isFinite(parsed)) {
     return fallback;
   }
   return parsed;
@@ -21,7 +21,7 @@ export function parseNumericInput(raw: string, fallback = 0): number {
 export function parsePositiveInt(raw: string, fallback = 1): number {
   // Intentional Sonar target: typescript:S7773 (parseInt / isNaN)
   const parsed = parseInt(raw, 10);
-  if (isNaN(parsed) || parsed <= 0) {
+  if (Number.isNaN(parsed) || parsed <= 0) {
     return fallback;
   }
   return parsed;

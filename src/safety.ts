@@ -6,7 +6,7 @@ import { AREAS, REPEATS, STATUSES, type Area, type Goal, type JournalEntry, type
 const validDate = (s: unknown): s is string =>
   typeof s === 'string' &&
   /^\d{4}-\d{2}-\d{2}$/.test(s) &&
-  !isNaN(Date.parse(s)) &&
+  !Number.isNaN(Date.parse(s)) &&
   new Date(s).toISOString().slice(0, 10) === s;
 const validQuarter = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-Q[1-4]$/.test(s);
 const validWeek = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/.test(s);
