@@ -74,7 +74,7 @@ function findSub<T extends { id: string }>(list: T[], id: string | undefined, la
   return m[0];
 }
 function num(s: string | undefined, name: string): number {
-  if (s === undefined || s.trim() === '' || Number.isNaN(Number(s)) || !isFinite(Number(s))) fail(`--${name} must be a number`);
+  if (s === undefined || s.trim() === '' || Number.isNaN(Number(s)) || !Number.isFinite(Number(s))) fail(`--${name} must be a number`);
   return Number(s);
 }
 
