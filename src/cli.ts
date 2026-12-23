@@ -445,8 +445,14 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
     out = lines.join('\n');
   }
   if (v.out) {
-    fs.mkdirSync(path.dirname(path.resolve(v.out)), { recursive: true });
-    fs.writeFileSync(v.out, out);
+    const resolvedOut = path.resolve(v.out);
+    const resolvedCwd = process.cwd();
+    const relativePath = path.relative(resolvedCwd, resolvedOut);
+    if (relativePath.startsWith('..') && !path.isAbsolute(relativePath)) {
+      fail('Invalid output path traversal');
+    }
+    fs.mkdirSync(path.dirname(resolvedOut), { recursive: true });
+    fs.writeFileSync(resolvedOut, out);
     console.error(`Wrote ${v.out}`);
   } else process.stdout.write(out);
 } else if (cmd === 'backup') {
