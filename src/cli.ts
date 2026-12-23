@@ -446,12 +446,12 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
   }
   if (v.out) {
     const baseDir = path.resolve(process.cwd());
-    const resolvedOut = path.resolve(baseDir, v.out);
-    if (!resolvedOut.startsWith(baseDir + path.sep)) {
+    const safePath = path.resolve(baseDir, v.out);
+    if (!safePath.startsWith(baseDir + path.sep)) {
       fail('Invalid output path traversal');
     }
-    fs.mkdirSync(path.dirname(resolvedOut), { recursive: true });
-    fs.writeFileSync(resolvedOut, out);
+    fs.mkdirSync(path.dirname(safePath), { recursive: true });
+    fs.writeFileSync(safePath, out);
     console.error(`Wrote ${v.out}`);
   } else process.stdout.write(out);
 } else if (cmd === 'backup') {
