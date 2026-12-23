@@ -340,20 +340,15 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
         <h2 class="section-title"><span>Your Goals</span><span id="goalsCountLabel" class="muted"></span></h2>
         <div id="areaPills" class="area-pills"></div>
         <div class="filter-bar">
-      <label for="searchBox">Search goals</label>
           <input id="searchBox" type="search" placeholder="Search title, notes, tags, logs..." aria-label="Search goals" style="flex:1;min-width:190px">
-          <label for="tagFilter">Filter by tag</label>
           <select id="tagFilter" aria-label="Filter by tag"><option value="">All tags</option></select>
-          <label for="sortOrder">Sort goals</label>
           <select id="sortOrder" aria-label="Sort goals">
             <option value="urgency">Sort: Urgency</option>
             <option value="progress">Sort: Progress</option>
             <option value="deadline">Sort: Deadline</option>
             <option value="title">Sort: Name</option>
           </select>
-          <label for="showArchived" class="muted" style="display:inline-flex;align-items:center;gap:.35rem;cursor:pointer">
-            <input id="showArchived" type="checkbox" aria-label="Show archived"> Show archived goals
-          </label>
+          <input id="showArchived" type="checkbox" aria-label="Show archived"> Show archived goals
         </div>
         <div id="goals" class="goals-stack"></div>
       </div>
