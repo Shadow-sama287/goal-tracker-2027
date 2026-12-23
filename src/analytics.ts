@@ -55,7 +55,7 @@ export interface AnalyticsSnapshot {
 
 function toUtcMs(isoDate: string): number {
   const parsed = Date.parse(isoDate + 'T00:00:00Z');
-  if (isNaN(parsed)) return 0;
+  if (Number.isNaN(parsed)) return 0;
   return parsed;
 }
 
@@ -267,7 +267,7 @@ export function computeAnalytics(goals: Goal[], today: string, includeArchived =
   const compliancePart = recurringCompliancePercent * 0.2;
   const streakPart = Math.min(10, currentOverallStreak * 2);
   const rawScore = progressPart + velocityPart + compliancePart + streakPart;
-  const momentumScore = isNaN(rawScore) ? 0 : Math.max(0, Math.min(100, Math.round(rawScore)));
+  const momentumScore = Number.isNaN(rawScore) ? 0 : Math.max(0, Math.min(100, Math.round(rawScore)));
 
   let focusGoal: { id: string; title: string; reason: string } | null = null;
   const priorityOrder = forecasts
