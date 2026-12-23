@@ -319,7 +319,7 @@ export function createDashboardServer(options: DashboardServerOptions = {}): htt
       if (req.method === 'POST' && url === '/api/log') {
         readJsonBody(req, res, (b) => {
           if (typeof b.goalId !== 'string' || !b.goalId) return send(res, 400, { error: 'goalId required' });
-          if (typeof b.value !== 'number' || !isFinite(b.value)) return send(res, 400, { error: 'value must be a number' });
+          if (typeof b.value !== 'number' || !Number.isFinite(b.value)) return send(res, 400, { error: 'value must be a number' });
           if (b.note !== undefined && (typeof b.note !== 'string' || b.note.length > 500)) return send(res, 400, { error: 'note must be a string up to 500 chars' });
           if (b.date !== undefined && !validDate(b.date)) return send(res, 400, { error: 'date must be YYYY-MM-DD' });
           const goals = load();
