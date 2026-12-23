@@ -193,7 +193,7 @@ export function runImport(file: string, src: string | undefined, today: string):
       const rawDeadline = (row[deadlineIdx] ?? '').trim();
       const rawStatus = (row[statusIdx] ?? '').trim();
 
-      const targetNum = rawTarget === '' ? NaN : Number(rawTarget);
+      const targetNum = rawTarget === '' ? Number.NaN : Number(rawTarget);
       const { goal, error } = validateGoalShape({
         id: rawId,
         title: rawTitle,
