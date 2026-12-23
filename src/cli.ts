@@ -445,10 +445,9 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
     out = lines.join('\n');
   }
   if (v.out) {
-    const resolvedOut = path.resolve(v.out);
-    const resolvedCwd = process.cwd();
-    const relativePath = path.relative(resolvedCwd, resolvedOut);
-    if ((relativePath.startsWith('..') && !path.isAbsolute(relativePath)) || path.isAbsolute(v.out)) {
+    const baseDir = path.resolve(process.cwd());
+    const resolvedOut = path.resolve(baseDir, v.out);
+    if (!resolvedOut.startsWith(baseDir + path.sep)) {
       fail('Invalid output path traversal');
     }
     fs.mkdirSync(path.dirname(resolvedOut), { recursive: true });
