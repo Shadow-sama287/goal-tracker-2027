@@ -11,7 +11,7 @@ const MAX_BODY = 16 * 1024;
 const PAGE = path.join(import.meta.dirname, '..', 'public', 'index.html');
 
 const validDate = (s: unknown): s is string =>
-  typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
+  typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 
 const validWeek = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/.test(s);
 
@@ -204,7 +204,7 @@ export function createDashboardServer(options: DashboardServerOptions = {}): htt
             };
           } else {
             const target = Number(b.target);
-            if (!isFinite(target) || target <= 0) return send(res, 400, { error: 'target must be a positive number' });
+            if (!Number.isFinite(target) || target <= 0) return send(res, 400, { error: 'target must be a positive number' });
             const unit = typeof b.unit === 'string' && b.unit.trim() ? b.unit.trim() : 'units';
             newGoal = {
               id: randomUUID().slice(0, 8),
@@ -319,7 +319,7 @@ export function createDashboardServer(options: DashboardServerOptions = {}): htt
       if (req.method === 'POST' && url === '/api/log') {
         readJsonBody(req, res, (b) => {
           if (typeof b.goalId !== 'string' || !b.goalId) return send(res, 400, { error: 'goalId required' });
-          if (typeof b.value !== 'number' || !isFinite(b.value)) return send(res, 400, { error: 'value must be a number' });
+          if (typeof b.value !== 'number' || !Number.isFinite(b.value)) return send(res, 400, { error: 'value must be a number' });
           if (b.note !== undefined && (typeof b.note !== 'string' || b.note.length > 500)) return send(res, 400, { error: 'note must be a string up to 500 chars' });
           if (b.date !== undefined && !validDate(b.date)) return send(res, 400, { error: 'date must be YYYY-MM-DD' });
           const goals = load();

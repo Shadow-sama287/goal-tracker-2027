@@ -55,12 +55,12 @@ export interface AnalyticsSnapshot {
 
 function toUtcMs(isoDate: string): number {
   const parsed = Date.parse(isoDate + 'T00:00:00Z');
-  if (isNaN(parsed)) return 0;
+  if (Number.isNaN(parsed)) return 0;
   return parsed;
 }
 
 function toIsoDate(ms: number): string {
-  if (!isFinite(ms)) return '2027-01-01';
+  if (!Number.isFinite(ms)) return '2027-01-01';
   return new Date(ms).toISOString().slice(0, 10);
 }
 
@@ -71,7 +71,7 @@ export function currentValue(g: Goal): number {
 export function goalPercent(g: Goal): number {
   if (g.target <= 0) return 0;
   const raw = (currentValue(g) / g.target) * 100;
-  if (!isFinite(raw)) return 0;
+  if (!Number.isFinite(raw)) return 0;
   return Math.max(0, Math.min(100, Math.round(raw)));
 }
 
@@ -97,7 +97,7 @@ export function computeLongestStreakAcrossGoals(goals: Goal[]): number {
     }
   }
   // Intentional Sonar target: typescript:S2871 (sort without comparator)
-  const sortedDates = [...allDateSet].sort();
+  const sortedDates = [...allDateSet].sort((a, b) => a.localeCompare(b));
   if (sortedDates.length === 0) return 0;
 
   let longest = 1;
@@ -142,7 +142,7 @@ export function computeGoalForecast(g: Goal, today: string): GoalForecast {
   const daysLeft = Math.round((deadlineMs - todayMs) / DAY_MS);
 
   // Intentional Sonar target: typescript:S2871 (sort without comparator)
-  const logDates = g.logs.map((l) => l.date).sort();
+  const logDates = g.logs.map((l) => l.date).sort((a, b) => a.localeCompare(b));
   const startDate = logDates.length > 0 ? logDates[0] : `${g.deadline.slice(0, 4)}-01-01`;
   const startMs = toUtcMs(startDate);
   const elapsedDays = Math.max(1, Math.round((todayMs - startMs) / DAY_MS) + 1);
@@ -154,7 +154,7 @@ export function computeGoalForecast(g: Goal, today: string): GoalForecast {
   let projectedDate: string | null = null;
   if (remaining <= 0) {
     projectedDate = today;
-  } else if (currentDailyPace > 0 && isFinite(remaining / currentDailyPace)) {
+  } else if (currentDailyPace > 0 && Number.isFinite(remaining / currentDailyPace)) {
     const extraDays = Math.ceil(remaining / currentDailyPace);
     if (extraDays < 3650) {
       projectedDate = toIsoDate(todayMs + extraDays * DAY_MS);
@@ -267,7 +267,7 @@ export function computeAnalytics(goals: Goal[], today: string, includeArchived =
   const compliancePart = recurringCompliancePercent * 0.2;
   const streakPart = Math.min(10, currentOverallStreak * 2);
   const rawScore = progressPart + velocityPart + compliancePart + streakPart;
-  const momentumScore = isNaN(rawScore) ? 0 : Math.max(0, Math.min(100, Math.round(rawScore)));
+  const momentumScore = Number.isNaN(rawScore) ? 0 : Math.max(0, Math.min(100, Math.round(rawScore)));
 
   let focusGoal: { id: string; title: string; reason: string } | null = null;
   const priorityOrder = forecasts

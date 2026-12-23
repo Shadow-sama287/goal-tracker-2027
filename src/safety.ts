@@ -6,7 +6,7 @@ import { AREAS, REPEATS, STATUSES, type Area, type Goal, type JournalEntry, type
 const validDate = (s: unknown): s is string =>
   typeof s === 'string' &&
   /^\d{4}-\d{2}-\d{2}$/.test(s) &&
-  !isNaN(Date.parse(s)) &&
+  !Number.isNaN(Date.parse(s)) &&
   new Date(s).toISOString().slice(0, 10) === s;
 const validQuarter = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-Q[1-4]$/.test(s);
 const validWeek = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/.test(s);
@@ -96,7 +96,12 @@ export function runBackup(file: string): void {
 export function runImport(file: string, src: string | undefined, today: string): void {
   if (!src) fail('import requires a file path (<file.json|file.csv>)');
   if (!fs.existsSync(src)) fail(`import file not found: ${src}`);
-  const ext = path.extname(src).toLowerCase();
+  const resolvedSrc = fs.realpathSync(src);
+  const baseDir = fs.realpathSync(process.cwd());
+  if (resolvedSrc !== baseDir && !resolvedSrc.startsWith(baseDir + path.sep)) {
+    throw new Error(`path '${src}' is outside the allowed directory`);
+  }
+  const ext = path.extname(resolvedSrc).toLowerCase();
   if (ext !== '.json' && ext !== '.csv') fail(`unsupported file extension "${ext}" (expected .json or .csv)`);
 
   const store = loadStore(file);
@@ -109,7 +114,7 @@ export function runImport(file: string, src: string | undefined, today: string):
   let journalAdded = 0;
   const errors: string[] = [];
 
-  const text = fs.readFileSync(src, 'utf8');
+  const text = fs.readFileSync(resolvedSrc, 'utf8');
 
   if (ext === '.json') {
     let parsed: unknown;
@@ -193,7 +198,7 @@ export function runImport(file: string, src: string | undefined, today: string):
       const rawDeadline = (row[deadlineIdx] ?? '').trim();
       const rawStatus = (row[statusIdx] ?? '').trim();
 
-      const targetNum = rawTarget === '' ? NaN : Number(rawTarget);
+      const targetNum = rawTarget === '' ? Number.NaN : Number(rawTarget);
       const { goal, error } = validateGoalShape({
         id: rawId,
         title: rawTitle,

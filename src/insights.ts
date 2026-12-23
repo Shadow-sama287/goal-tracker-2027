@@ -30,7 +30,7 @@ function streak(g: Goal, today: string) {
 const daysLeft = (g: Goal, today: string) => Math.round((ms(g.deadline) - ms(today)) / DAY);
 function behind(g: Goal, today: string) {
   // behind pace: actual pct < expected pct on a straight line from first log (or Jan 1 of deadline year) to deadline
-  const start = g.logs.length ? g.logs.map((l) => l.date).sort()[0] : g.deadline.slice(0, 4) + '-01-01';
+  const start = g.logs.length ? g.logs.map((l) => l.date).sort((a, b) => a.localeCompare(b))[0] : g.deadline.slice(0, 4) + '-01-01';
   const total = ms(g.deadline) - ms(start);
   if (total <= 0) return pct(g) < 100;
   const exp = Math.min(1, Math.max(0, (ms(today) - ms(start)) / total)) * 100;
@@ -242,7 +242,7 @@ export async function runInsights(
   }
   if (cmd === 'stats') {
     if (!visible.length) { console.log('No goals.'); return true; }
-    const areas = [...new Set(visible.map((g) => g.area))].sort();
+    const areas = [...new Set(visible.map((g) => g.area))].sort((a, b) => a.localeCompare(b));
     for (const a of areas) {
       const gs = visible.filter((g) => g.area === a);
       const done = gs.filter((g) => g.status === 'done').length;

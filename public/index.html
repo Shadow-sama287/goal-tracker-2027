@@ -348,9 +348,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
             <option value="deadline">Sort: Deadline</option>
             <option value="title">Sort: Name</option>
           </select>
-          <label class="muted" style="display:inline-flex;align-items:center;gap:.35rem;cursor:pointer">
-            <input id="showArchived" type="checkbox"> Archived
-          </label>
+          <label for="showArchived"><input id="showArchived" type="checkbox" aria-label="Show archived"> Show archived goals</label>
         </div>
         <div id="goals" class="goals-stack"></div>
       </div>
@@ -378,10 +376,14 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
       <div class="card">
         <h2 class="section-title"><span>Quick Progress Log</span></h2>
         <form id="f" class="form-grid">
-          <select id="gs" class="full" required></select>
-          <input id="val" type="number" step="any" placeholder="Value (e.g. 5)" required>
-          <input id="date" type="date">
-          <input id="note" class="full" placeholder="Optional note..." maxlength="500">
+          <label for="gs">Goal</label>
+          <select id="gs" class="full" required aria-label="Goal"></select>
+          <label for="val">Value</label>
+          <input id="val" type="number" step="any" placeholder="Value (e.g. 5)" required aria-label="Value">
+          <label for="date">Date</label>
+          <input id="date" type="date" aria-label="Date">
+          <label for="note">Note</label>
+          <input id="note" class="full" placeholder="Optional note..." maxlength="500" aria-label="Note">
           <button id="logBtn" class="btn-primary full" type="submit">Log Progress</button>
           <span id="msg" class="muted full"></span>
         </form>
@@ -390,8 +392,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
       <div class="card">
         <h2 class="section-title"><span>Journal</span></h2>
         <form id="jf" class="form-grid">
-          <input id="jText" class="full" placeholder="Write a quick reflection..." required>
-          <input id="jDate" type="date">
+          <label for="jText">Journal text</label>
+          <input id="jText" class="full" placeholder="Write a quick reflection..." required aria-label="Journal text">
+          <label for="jDate">Journal date</label>
+          <input id="jDate" type="date" aria-label="Journal date">
           <button id="jBtn" class="btn-primary" type="submit">Add Entry</button>
           <span id="jMsg" class="muted full"></span>
         </form>
@@ -414,30 +418,40 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
       <button id="closeModalBtn" class="btn-ghost" type="button">Close</button>
     </div>
     <form id="newGoalForm" class="form-grid">
-      <input id="ngTitle" class="full" placeholder="Goal title (e.g. Run 1000 km)" required>
-      <select id="ngArea" required>
+      <label for="ngTitle">Goal title</label>
+      <input id="ngTitle" class="full" placeholder="Goal title (e.g. Run 1000 km)" required aria-label="Goal title">
+      <label for="ngArea">Goal area</label>
+      <select id="ngArea" required aria-label="Goal area">
         <option value="career">Career</option>
         <option value="health">Health</option>
         <option value="learning">Learning</option>
         <option value="projects">Projects</option>
         <option value="custom">Custom</option>
       </select>
-      <select id="ngKind">
+      <label for="ngKind" style="display:none">Goal kind</label>
+      <select id="ngKind" aria-label="Goal kind">
         <option value="numeric">Numeric target</option>
         <option value="checklist">Checklist items</option>
       </select>
-      <input id="ngTarget" type="number" step="any" placeholder="Target (e.g. 100)">
-      <input id="ngUnit" placeholder="Unit (e.g. km, hrs, books)">
-      <input id="ngItems" class="full" placeholder="Checklist items separated by ; (for checklist kind)" style="display:none">
-      <input id="ngDeadline" type="date" value="2027-12-31" required>
-      <select id="ngRepeat">
+      <label for="ngTarget" style="display:none">Target</label>
+      <input id="ngTarget" type="number" step="any" placeholder="Target (e.g. 100)" aria-label="Target">
+      <label for="ngUnit" style="display:none">Unit</label>
+      <input id="ngUnit" placeholder="Unit (e.g. km, hrs, books)" aria-label="Unit">
+      <label for="ngItems" style="display:none">Checklist items</label>
+      <input id="ngItems" class="full" placeholder="Checklist items separated by ; (for checklist kind)" style="display:none" aria-label="Checklist items">
+      <label for="ngDeadline" style="display:none">Deadline</label>
+      <input id="ngDeadline" type="date" value="2027-12-31" required aria-label="Deadline">
+      <label for="ngRepeat" style="display:none">Recurrence</label>
+      <select id="ngRepeat" aria-label="Recurrence">
         <option value="">No recurrence</option>
         <option value="daily">Daily</option>
         <option value="weekly">Weekly</option>
         <option value="monthly">Monthly</option>
       </select>
-      <input id="ngTags" class="full" placeholder="Tags comma-separated (e.g. fitness, 2027)">
-      <textarea id="ngNotes" class="full" rows="2" placeholder="Optional motivation or notes..."></textarea>
+      <label for="ngTags" style="display:none">Tags</label>
+      <input id="ngTags" class="full" placeholder="Tags comma-separated (e.g. fitness, 2027)" aria-label="Tags">
+      <label for="ngNotes" style="display:none">Notes</label>
+      <textarea id="ngNotes" class="full" rows="2" placeholder="Optional motivation or notes..." aria-label="Notes"></textarea>
       <button class="btn-primary full" type="submit">Save Goal</button>
     </form>
   </div>

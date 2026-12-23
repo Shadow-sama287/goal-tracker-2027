@@ -10,7 +10,7 @@ export function allUniqueTags(goals: Goal[]): string[] {
       if (n) set.add(n);
     }
   }
-  return [...set].sort();
+  return [...set].sort((a, b) => a.localeCompare(b));
 }
 
 export function hasTag(g: Goal, tag: string): boolean {

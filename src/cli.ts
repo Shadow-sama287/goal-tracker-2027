@@ -38,7 +38,7 @@ const pct = (g: Goal) => (g.target > 0 ? Math.round((current(g) / g.target) * 10
 const kindOf = (g: Goal) => g.kind ?? 'numeric';
 const fmtVal = (v: number) => (v >= 0 ? `+${v}` : String(v));
 const validDate = (s: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
+  /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 const validQuarter = (s: string) => /^\d{4}-Q[1-4]$/.test(s);
 const validWeek = (s: string) => /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/.test(s);
 function isoWeek(s: string): string {
@@ -74,7 +74,7 @@ function findSub<T extends { id: string }>(list: T[], id: string | undefined, la
   return m[0];
 }
 function num(s: string | undefined, name: string): number {
-  if (s === undefined || s.trim() === '' || isNaN(Number(s)) || !isFinite(Number(s))) fail(`--${name} must be a number`);
+  if (s === undefined || s.trim() === '' || Number.isNaN(Number(s)) || !Number.isFinite(Number(s))) fail(`--${name} must be a number`);
   return Number(s);
 }
 
@@ -445,9 +445,19 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
     out = lines.join('\n');
   }
   if (v.out) {
-    fs.mkdirSync(path.dirname(path.resolve(v.out)), { recursive: true });
-    fs.writeFileSync(v.out, out);
-    console.error(`Wrote ${v.out}`);
+    const baseDir = fs.realpathSync(process.cwd());
+    const rawOut = String(v.out);
+    const realParent = fs.realpathSync(path.resolve(baseDir, path.dirname(rawOut)));
+    if (realParent !== baseDir && !realParent.startsWith(baseDir + path.sep)) {
+      throw new Error(`path '${rawOut}' is outside the allowed directory`);
+    }
+    const fileName = path.basename(rawOut);
+    if (!/^[A-Za-z0-9._-]+$/.test(fileName) || fileName === '.' || fileName === '..') {
+      throw new Error(`invalid export filename '${rawOut}'`);
+    }
+    const safeOutPath = path.join(realParent, fileName);
+    fs.writeFileSync(safeOutPath, out);
+    console.error(`Wrote ${safeOutPath}`);
   } else process.stdout.write(out);
 } else if (cmd === 'backup') {
   runBackup(FILE);
