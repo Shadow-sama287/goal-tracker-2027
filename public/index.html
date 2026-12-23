@@ -340,11 +340,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
         <h2 class="section-title"><span>Your Goals</span><span id="goalsCountLabel" class="muted"></span></h2>
         <div id="areaPills" class="area-pills"></div>
         <div class="filter-bar">
-          <label for="searchBox" class="sr-only" style="display:none">Search goals</label>
+      <label for="searchBox">Search goals</label>
           <input id="searchBox" type="search" placeholder="Search title, notes, tags, logs..." aria-label="Search goals" style="flex:1;min-width:190px">
-          <label for="tagFilter" class="sr-only" style="display:none">Filter by tag</label>
+          <label for="tagFilter">Filter by tag</label>
           <select id="tagFilter" aria-label="Filter by tag"><option value="">All tags</option></select>
-          <label for="sortOrder" class="sr-only" style="display:none">Sort goals</label>
+          <label for="sortOrder">Sort goals</label>
           <select id="sortOrder" aria-label="Sort goals">
             <option value="urgency">Sort: Urgency</option>
             <option value="progress">Sort: Progress</option>
@@ -433,29 +433,29 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
         <option value="projects">Projects</option>
         <option value="custom">Custom</option>
       </select>
-      <label for="ngKind" class="sr-only" style="display:none">Goal kind</label>
+      <label for="ngKind" style="display:none">Goal kind</label>
       <select id="ngKind" aria-label="Goal kind">
         <option value="numeric">Numeric target</option>
         <option value="checklist">Checklist items</option>
       </select>
-      <label for="ngTarget" class="sr-only" style="display:none">Target</label>
+      <label for="ngTarget" style="display:none">Target</label>
       <input id="ngTarget" type="number" step="any" placeholder="Target (e.g. 100)" aria-label="Target">
-      <label for="ngUnit" class="sr-only" style="display:none">Unit</label>
+      <label for="ngUnit" style="display:none">Unit</label>
       <input id="ngUnit" placeholder="Unit (e.g. km, hrs, books)" aria-label="Unit">
-      <label for="ngItems" class="sr-only" style="display:none">Checklist items</label>
+      <label for="ngItems" style="display:none">Checklist items</label>
       <input id="ngItems" class="full" placeholder="Checklist items separated by ; (for checklist kind)" style="display:none" aria-label="Checklist items">
-      <label for="ngDeadline" class="sr-only" style="display:none">Deadline</label>
+      <label for="ngDeadline" style="display:none">Deadline</label>
       <input id="ngDeadline" type="date" value="2027-12-31" required aria-label="Deadline">
-      <label for="ngRepeat" class="sr-only" style="display:none">Recurrence</label>
+      <label for="ngRepeat" style="display:none">Recurrence</label>
       <select id="ngRepeat" aria-label="Recurrence">
         <option value="">No recurrence</option>
         <option value="daily">Daily</option>
         <option value="weekly">Weekly</option>
         <option value="monthly">Monthly</option>
       </select>
-      <label for="ngTags" class="sr-only" style="display:none">Tags</label>
+      <label for="ngTags" style="display:none">Tags</label>
       <input id="ngTags" class="full" placeholder="Tags comma-separated (e.g. fitness, 2027)" aria-label="Tags">
-      <label for="ngNotes" class="sr-only" style="display:none">Notes</label>
+      <label for="ngNotes" style="display:none">Notes</label>
       <textarea id="ngNotes" class="full" rows="2" placeholder="Optional motivation or notes..." aria-label="Notes"></textarea>
       <button class="btn-primary full" type="submit">Save Goal</button>
     </form>
