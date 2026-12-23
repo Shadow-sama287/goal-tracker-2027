@@ -30,7 +30,7 @@ function streak(g: Goal, today: string) {
 const daysLeft = (g: Goal, today: string) => Math.round((ms(g.deadline) - ms(today)) / DAY);
 function behind(g: Goal, today: string) {
   // behind pace: actual pct < expected pct on a straight line from first log (or Jan 1 of deadline year) to deadline
-  const start = g.logs.length ? g.logs.map((l) => l.date).sort()[0] : g.deadline.slice(0, 4) + '-01-01';
+  const start = g.logs.length ? g.logs.map((l) => l.date).sort((a, b) => a.localeCompare(b))[0] : g.deadline.slice(0, 4) + '-01-01';
   const total = ms(g.deadline) - ms(start);
   if (total <= 0) return pct(g) < 100;
   const exp = Math.min(1, Math.max(0, (ms(today) - ms(start)) / total)) * 100;
