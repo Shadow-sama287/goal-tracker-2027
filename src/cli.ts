@@ -445,11 +445,14 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
     out = lines.join('\n');
   }
   if (v.out) {
-    const baseDir = path.resolve(process.cwd());
-    const safePath = path.resolve(baseDir, String(v.out));
-    if (!safePath.startsWith(baseDir + path.sep)) {
+    const baseDir = fs.realpathSync(process.cwd());
+    const rawOut = String(v.out);
+    const parentDir = path.dirname(path.resolve(baseDir, rawOut));
+    const resolvedParent = fs.existsSync(parentDir) ? fs.realpathSync(parentDir) : fs.realpathSync(path.dirname(parentDir));
+    if (resolvedParent !== baseDir && !resolvedParent.startsWith(baseDir + path.sep)) {
       fail('Invalid output path traversal');
     }
+    const safePath = path.join(resolvedParent, path.basename(rawOut));
     fs.mkdirSync(path.dirname(safePath), { recursive: true });
     fs.writeFileSync(safePath, out);
     console.error(`Wrote ${v.out}`);
