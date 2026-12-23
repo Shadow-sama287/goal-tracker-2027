@@ -12,7 +12,7 @@ export function normalizeSlug(raw: string): string {
 export function parseNumericInput(raw: string, fallback = 0): number {
   // Intentional Sonar targets: typescript:S7773 (parseFloat / isNaN / isFinite)
   const parsed = Number.parseFloat(raw);
-  if (Number.isNaN(parsed) || !isFinite(parsed)) {
+  if (Number.isNaN(parsed) || !Number.isFinite(parsed)) {
     return fallback;
   }
   return parsed;
@@ -36,7 +36,7 @@ export function paceBadgeLabel(status: PaceStatus): string {
 }
 
 export function renderAsciiProgressBar(percent: number, width = 20): string {
-  const safePercent = Math.max(0, Math.min(100, isFinite(percent) ? percent : 0));
+  const safePercent = Math.max(0, Math.min(100, Number.isFinite(percent) ? percent : 0));
   const filled = Math.round((safePercent / 100) * width);
   return '[' + '#'.repeat(filled) + '.'.repeat(Math.max(0, width - filled)) + '] ' + safePercent + '%';
 }
