@@ -381,13 +381,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
       <div class="card">
         <h2 class="section-title"><span>Quick Progress Log</span></h2>
         <form id="f" class="form-grid">
-          <label for="gs" class="sr-only" style="display:none">Goal</label>
+          <label for="gs">Goal</label>
           <select id="gs" class="full" required aria-label="Goal"></select>
-          <label for="val" class="sr-only" style="display:none">Value</label>
+          <label for="val">Value</label>
           <input id="val" type="number" step="any" placeholder="Value (e.g. 5)" required aria-label="Value">
-          <label for="date" class="sr-only" style="display:none">Date</label>
+          <label for="date">Date</label>
           <input id="date" type="date" aria-label="Date">
-          <label for="note" class="sr-only" style="display:none">Note</label>
+          <label for="note">Note</label>
           <input id="note" class="full" placeholder="Optional note..." maxlength="500" aria-label="Note">
           <button id="logBtn" class="btn-primary full" type="submit">Log Progress</button>
           <span id="msg" class="muted full"></span>
