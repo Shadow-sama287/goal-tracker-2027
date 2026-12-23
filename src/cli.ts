@@ -448,7 +448,7 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
     const resolvedOut = path.resolve(v.out);
     const resolvedCwd = process.cwd();
     const relativePath = path.relative(resolvedCwd, resolvedOut);
-    if (relativePath.startsWith('..') && !path.isAbsolute(relativePath)) {
+    if ((relativePath.startsWith('..') && !path.isAbsolute(relativePath)) || path.isAbsolute(v.out)) {
       fail('Invalid output path traversal');
     }
     fs.mkdirSync(path.dirname(resolvedOut), { recursive: true });
