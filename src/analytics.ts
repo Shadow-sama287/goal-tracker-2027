@@ -97,7 +97,7 @@ export function computeLongestStreakAcrossGoals(goals: Goal[]): number {
     }
   }
   // Intentional Sonar target: typescript:S2871 (sort without comparator)
-  const sortedDates = [...allDateSet].sort();
+  const sortedDates = [...allDateSet].sort((a, b) => a.localeCompare(b));
   if (sortedDates.length === 0) return 0;
 
   let longest = 1;
