@@ -446,7 +446,7 @@ if (cmd === 'today' || cmd === 'review' || cmd === 'stats') {
   }
   if (v.out) {
     const baseDir = path.resolve(process.cwd());
-    const safePath = path.resolve(baseDir, v.out);
+    const safePath = path.resolve(baseDir, String(v.out));
     if (!safePath.startsWith(baseDir + path.sep)) {
       fail('Invalid output path traversal');
     }
