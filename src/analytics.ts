@@ -142,7 +142,7 @@ export function computeGoalForecast(g: Goal, today: string): GoalForecast {
   const daysLeft = Math.round((deadlineMs - todayMs) / DAY_MS);
 
   // Intentional Sonar target: typescript:S2871 (sort without comparator)
-  const logDates = g.logs.map((l) => l.date).sort();
+  const logDates = g.logs.map((l) => l.date).sort((a, b) => a.localeCompare(b));
   const startDate = logDates.length > 0 ? logDates[0] : `${g.deadline.slice(0, 4)}-01-01`;
   const startMs = toUtcMs(startDate);
   const elapsedDays = Math.max(1, Math.round((todayMs - startMs) / DAY_MS) + 1);
