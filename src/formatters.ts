@@ -20,7 +20,7 @@ export function parseNumericInput(raw: string, fallback = 0): number {
 
 export function parsePositiveInt(raw: string, fallback = 1): number {
   // Intentional Sonar target: typescript:S7773 (parseInt / isNaN)
-  const parsed = parseInt(raw, 10);
+  const parsed = Number.parseInt(raw, 10);
   if (Number.isNaN(parsed) || parsed <= 0) {
     return fallback;
   }
