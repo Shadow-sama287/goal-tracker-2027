@@ -96,9 +96,9 @@ export function runBackup(file: string): void {
 export function runImport(file: string, src: string | undefined, today: string): void {
   if (!src) fail('import requires a file path (<file.json|file.csv>)');
   // Prevent path traversal via user-supplied import paths
-  const baseDir = path.resolve(process.cwd());
-  const resolvedSrc = path.resolve(baseDir, src);
-  if (!resolvedSrc.startsWith(baseDir + path.sep)) {
+  const baseDir = fs.realpathSync(process.cwd());
+  const resolvedSrc = fs.realpathSync(path.resolve(baseDir, src));
+  if (resolvedSrc !== baseDir && !resolvedSrc.startsWith(baseDir + path.sep)) {
     fail(`Access denied: path traversal attempt detected (${src})`);
   }
   if (!fs.existsSync(resolvedSrc)) fail(`import file not found: ${src}`);
