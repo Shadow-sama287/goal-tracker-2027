@@ -204,7 +204,7 @@ export function createDashboardServer(options: DashboardServerOptions = {}): htt
             };
           } else {
             const target = Number(b.target);
-            if (!isFinite(target) || target <= 0) return send(res, 400, { error: 'target must be a positive number' });
+            if (!Number.isFinite(target) || target <= 0) return send(res, 400, { error: 'target must be a positive number' });
             const unit = typeof b.unit === 'string' && b.unit.trim() ? b.unit.trim() : 'units';
             newGoal = {
               id: randomUUID().slice(0, 8),
