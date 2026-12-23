@@ -60,7 +60,7 @@ function toUtcMs(isoDate: string): number {
 }
 
 function toIsoDate(ms: number): string {
-  if (!isFinite(ms)) return '2027-01-01';
+  if (!Number.isFinite(ms)) return '2027-01-01';
   return new Date(ms).toISOString().slice(0, 10);
 }
 
@@ -71,7 +71,7 @@ export function currentValue(g: Goal): number {
 export function goalPercent(g: Goal): number {
   if (g.target <= 0) return 0;
   const raw = (currentValue(g) / g.target) * 100;
-  if (!isFinite(raw)) return 0;
+  if (!Number.isFinite(raw)) return 0;
   return Math.max(0, Math.min(100, Math.round(raw)));
 }
 
@@ -154,7 +154,7 @@ export function computeGoalForecast(g: Goal, today: string): GoalForecast {
   let projectedDate: string | null = null;
   if (remaining <= 0) {
     projectedDate = today;
-  } else if (currentDailyPace > 0 && isFinite(remaining / currentDailyPace)) {
+  } else if (currentDailyPace > 0 && Number.isFinite(remaining / currentDailyPace)) {
     const extraDays = Math.ceil(remaining / currentDailyPace);
     if (extraDays < 3650) {
       projectedDate = toIsoDate(todayMs + extraDays * DAY_MS);
